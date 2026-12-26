@@ -1,0 +1,70 @@
+# Wikimedia Commons page id, file name, place, region, kind, SHA-1 of the original, photographer, license, crop centre across and down (0 to 1)
+113662167	new-york	New York, USA	North America	city	6d70e0b194b9e4f41c6f42ea6ef16035de93abe6	King of Hearts	CC BY-SA 4.0	.42	.5
+45097185	chicago	Chicago, USA	North America	city	5eafee8f41365b636d5ab95363a185f0b27f548b	King of Hearts	CC BY-SA 3.0	.5	.5
+64783510	seattle	Seattle, USA	North America	city	7f52d6a3d7571c71b12ed0b7f2a8a7bfe093b51b	Diego Delso	CC BY-SA 4.0	.5	.5
+74671385	toronto	Toronto, Canada	North America	city	2bee304be246c4216d5921f76c93d35fe14114e8	Jchmrt	CC BY-SA 4.0	.5	.5
+143198012	quebec	Quebec City, Canada	North America	city	93779c5653cb4271d6e85e3f09c6a3e6716b0e89	Wilfredo Rodríguez	CC0	.5	.5
+26413820	yosemite	Yosemite Valley, USA	North America	landscape	f5b22035d777c0c921967066f861499add7e9ece	Diliff	CC BY-SA 3.0	.5	.5
+3064142	peyto-lake	Peyto Lake, Canada	North America	landscape	c7770f79918ad094a6cd442e74281834dd5bd3e2	Tobias Alt	CC BY-SA 4.0	.5	.5
+70643063	glacier-bay	Glacier Bay, Alaska	North America	landscape	c3b56dd27c185e081dfafc42981cd7834f112d6b	Diego Delso	CC BY-SA 4.0	.5	.5
+195910448	rio-ipanema	Rio de Janeiro, Brazil	South America	city	514595837efafdbaac43ce0996fe68b6ceddd425	Wilfredo Rodríguez	CC0	.5	.5
+92313965	rio-sunrise	Rio at sunrise, Brazil	South America	city	fc7cba992f1a96b031f469ca0fdbcf32c142c68d	Donatas Dabravolskas	CC BY-SA 4.0	.5	.5
+120729388	sugarloaf	Sugarloaf Mountain, Brazil	South America	landscape	f45ba3d3609a76311d025f225b38a39044a93458	Donatas Dabravolskas	CC BY-SA 4.0	.5	.5
+63970426	porto-alegre	Porto Alegre, Brazil	South America	city	2a8cdea2b31f49e8de292ec6706fa56fc92e79be	Felipe Valduga	CC BY 2.0	.5	.5
+43180595	cusco	Cusco, Peru	South America	city	fdaae2fdc1e5ef3e8fdff2a149bb76b5daf3ad66	Diego Delso	CC BY-SA 4.0	.5	.5
+43170390	machu-picchu	Machu Picchu, Peru	South America	landscape	7df08731943d66b4131105648d88b0706d967dcd	Diego Delso	CC BY-SA 4.0	.5	.5
+42789811	huacachina	Huacachina oasis, Peru	South America	landscape	68e95f588c12350e9554c24392eaec08bcd8d56f	Diego Delso	CC BY-SA 4.0	.5	.5
+34231996	uyuni	Salar de Uyuni, Bolivia	South America	landscape	346b22907087a545f18ba54266a617f0389e46cc	Christopher Crouzet	CC BY-SA 4.0	.5	.5
+148923235	torres-del-paine	Torres del Paine, Chile	South America	landscape	a94f82cdbe36169868d0da4139d556e17b153e3f	Pedro Szekely	CC BY-SA 2.0	.5	.5
+36141174	prague	Prague, Czechia	Europe	city	bafd496b941ebc4b30da0e5a726695a7d49de252	Petar Milošević	CC BY-SA 4.0	.5	.5
+177605131	santorini	Santorini, Greece	Europe	city	e7427330e9bbc14c50af9b6b9cfa598c8bec888b	Giles Laurent	CC BY-SA 4.0	.5	.5
+32513704	dubrovnik	Dubrovnik, Croatia	Europe	city	4306581d066c6f78932cc97e862d8989a015fb86	Diego Delso	CC BY-SA 3.0	.5	.5
+63018640	venice	Venice, Italy	Europe	city	e34e153555c6d346f33df6442c23bb9a97aed1f5	Martin Falbisoner	CC BY-SA 4.0	.5	.5
+66185487	london	London, United Kingdom	Europe	city	cc9e6e59be9c1e2ff5f0d3789e3ef0a9853d0e4e	Colin	CC BY-SA 4.0	.5	.5
+32814337	paris	Paris, France	Europe	city	502dc64ff34faf20a1838a6967db5f7f0d0add8f	DXR	CC BY-SA 3.0	.5	.5
+5901192	bergen	Bergen, Norway	Europe	city	642c9baef26298973ac7f2357e7d51b9f2085dc4	Aqwis	CC BY-SA 3.0	.5	.5
+128500223	reine	Reine, Lofoten, Norway	Europe	landscape	a81b8650ca5cf7aad0d531ceb53bc19b2b7550d3	Simo Räsänen	CC BY-SA 4.0	.5	.5
+66775333	dolomites	Tre Cime, Dolomites, Italy	Europe	landscape	e8e6d58cfc9b9d0358a3e0bbc86ab7504522fcef	Wolfgang Moroder	CC BY-SA 3.0	.5	.5
+152611563	kirkjufell	Kirkjufell, Iceland	Europe	landscape	b4eaa557bff750c9563dc7ac2b46e83c0e21b976	Jakub Hałun	CC BY 4.0	.5	.5
+143032322	northern-lights	Northern lights, Iceland	Europe	landscape	79f9311b3b09abaccbd971da211a8dc631165d25	Giles Laurent	CC BY-SA 4.0	.5	.5
+71472101	cape-town	Cape Town, South Africa	Africa	city	e8a96bcb7e5d09be6cc7d4559c1907c431adba24	Daniel Case	CC BY-SA 3.0	.5	.5
+71459637	cape-town-dawn	Cape Town at dawn, South Africa	Africa	city	3b3e5699e9790efc16ee75d1e3819fa281857389	Daniel Case	CC BY-SA 3.0	.5	.5
+20499320	nairobi	Nairobi, Kenya	Africa	city	8fa63faadf82bccb1c012b0723c6e00566550918	Raidarmax	CC BY-SA 3.0	.5	.5
+178411518	dune-45	Dune 45, Namibia	Africa	landscape	97e2b8fe994006555cb2ce8f896bfb23bf25efa2	Giles Laurent	CC BY-SA 4.0	.5	.5
+75993859	deadvlei	Deadvlei, Namibia	Africa	landscape	ccdb77268d64c63d3813fa0a73b101388b808d11	Diego Delso	CC BY-SA 4.0	.5	.5
+54046333	kilimanjaro	Kilimanjaro from Kenya	Africa	landscape	f7c730c3f7338538bd2a4d439b107b5f34d46714	Sergey Pesterev	CC BY-SA 4.0	.5	.5
+151011891	baobab	Baobab, Tanzania	Africa	landscape	34061715466a781ceee3022ff6690c9d6e32e3c2	Diego Delso	CC BY-SA 4.0	.5	.5
+57358791	sahara	Sahara caravan, Morocco	Africa	landscape	df595d56c645e364452eda3876aee52b3d84550a	Sergey Pesterev	CC BY-SA 4.0	.5	.5
+129816630	high-atlas	High Atlas, Morocco	Africa	landscape	c49c055bb94430a0bcadfc5300e72e47c49a024b	Mounir Neddi	CC BY-SA 4.0	.5	.5
+193367311	nosy-iranja	Nosy Iranja, Madagascar	Africa	landscape	56630925e41958976083b7d7ff54461754370d1a	Diego Delso	CC BY-SA 4.0	.5	.5
+27730546	istanbul	Istanbul, Türkiye	Middle East	city	af63a2cbf1a30314433d4d96b5fff3a981bbaa15	Mstyslav Chernov	CC BY-SA 3.0	.5	.5
+69289480	riyadh	Riyadh, Saudi Arabia	Middle East	city	2a8250488a1dde6d33810906e80495dacef941bf	B.alotaby	CC BY-SA 4.0	.5	.5
+165815865	muscat	Muscat, Oman	Middle East	city	c4efea4c10ffa31d6fc23ec902433de49bb39c35	Domenico Convertini	CC BY-SA 2.0	.5	.5
+82909707	tehran	Tehran, Iran	Middle East	city	cf2dfcd1110248be3d79cb0351b5e458a822d058	Amir Pashaei	CC BY-SA 4.0	.5	.5
+113030211	wadi-shawka	Hajar Mountains, UAE	Middle East	landscape	cdebc3f85018a606c6dd8b4051bd8927dcc3ae89	Florian Kriechbaumer, edited by Aristeas	CC BY-SA 4.0	.5	.5
+142191115	tokyo	Tokyo, Japan	Asia	city	cd4049a29df52d952cd07c50789fcdfc0fab8571	David Kernan	CC BY 4.0	.5	.5
+179962435	tokyo-tower	Tokyo Tower, Japan	Asia	city	22eed64a36ef73139feaf01fe0764b774e2b6235	David Kernan	CC BY 4.0	.5	.5
+155519606	seoul	Seoul, South Korea	Asia	city	69e7fda8f3c8e6a5d897a40db4e3a3ad19462437	Basile Morin	CC BY-SA 4.0	.5	.5
+75995172	shanghai	Shanghai, China	Asia	city	b00c1712f0ab5b0aa60ac66adc5e1a76b68b3ff3	King of Hearts	CC BY-SA 4.0	.5	.5
+82284212	hong-kong	Hong Kong	Asia	city	1f8ffde38294596e7e85a992e7dc8c5cd42b24d7	Benh Lieu Song	CC BY-SA 4.0	.5	.5
+70543317	singapore	Singapore	Asia	city	320549713ac61897f7a1ddbe4b3818c2cc060dec	Basile Morin	CC BY-SA 4.0	.5	.5
+7973575	bangkok	Bangkok, Thailand	Asia	city	dda29c154020891fc1443ca3b8c99494f23e3c13	Benh Lieu Song	CC BY-SA 3.0	.5	.5
+52208037	baku	Baku, Azerbaijan	Asia	city	73c03ee5fade0939e094edf67f750d5561d56692	Diego Delso	CC BY-SA 4.0	.5	.5
+164228977	fuji	Mount Fuji, Japan	Asia	landscape	c1730241e4ee76fdc04c6f3f620af2b0ae479ec8	Romain Guy	CC0	.5	.5
+32396893	great-wall	Great Wall, China	Asia	landscape	2349f782792284013cdaf70bc6b065bf7fc11f92	Uwe Aranas	CC BY-SA 3.0	.5	.5
+133560460	bromo	Mount Bromo, Indonesia	Asia	landscape	38cde0f9fedac477a09943f02e8c7b0e121b0bec	Muhammad Iqbal	CC BY-SA 4.0	.5	.5
+30037486	phuket	Ko Tapu, Thailand	Asia	landscape	ddec0cfb21c1a2848add12d377a2f3d8dbc6b0da	Diego Delso	CC BY-SA 3.0	.5	.5
+94052664	vang-vieng	Vang Vieng, Laos	Asia	landscape	0f7a447573dbe3c5cd7ea0171a0bade67c9be4d3	Basile Morin	CC BY-SA 4.0	.5	.5
+125216708	ama-dablam	Ama Dablam, Nepal	Asia	landscape	6df86620fc23c6957187c26b32ab09a967210afd	Vyacheslav Argenberg	CC BY 4.0	.5	.5
+124751480	gokyo	Gokyo Lake, Nepal	Asia	landscape	48fceaa03576c2c087f649490b8135dd43134651	Vyacheslav Argenberg	CC BY 4.0	.5	.5
+64390789	hunza	Hunza Valley, Pakistan	Asia	landscape	f7f94742bce71f52234fc495f4864dff78aa4b1e	Alllexxxis	CC BY-SA 4.0	.5	.5
+150258606	bozzhyra	Bozzhyra, Kazakhstan	Asia	landscape	cde55ec2418220d3169e923d20a70fcc20f8aaf3	Максат79	CC BY-SA 4.0	.5	.5
+75211070	baikal	Lake Baikal, Russia	Asia	landscape	abd4c21da73fe95c15cd16a5ea58ed582d505dca	Sergey Pesterev	CC BY-SA 4.0	.5	.5
+88746958	sydney	Sydney, Australia	Oceania	city	793702c400057da475a4698eeccb43ed2a0eff45	Benh Lieu Song	CC BY-SA 4.0	.5	.5
+84054528	perth	Perth, Australia	Oceania	city	e7a71285bf794eaf1a6a3c9527d2651912d11007	Dietmar Rabich	CC BY-SA 4.0	.5	.5
+58809263	tasmania	The Sentinels, Tasmania	Oceania	landscape	64e63e6fa7b2af7eb4cdb920b61dd8a588d8b3ff	Shuttles12000	CC BY-SA 4.0	.5	.5
+78855570	lake-wanaka	Lake Wanaka, New Zealand	Oceania	landscape	dbcf9d5c9bd452604efa1091b652b14330cc8e3e	Michal Klajban	CC BY-SA 4.0	.5	.5
+78758067	lake-pukaki	Lake Pukaki, New Zealand	Oceania	landscape	25e2d21b286a9716571a118a3f8d7740b891f6e5	Michal Klajban	CC BY-SA 4.0	.5	.5
+69474416	waimea	Waimea Canyon, Hawaii	Oceania	landscape	3b88f273cdeb21bb6fd2de9a2bf49a435b9f9e41	Frank Schulenburg	CC BY-SA 4.0	.5	.5
+142800885	greenland	Disko Bay, Greenland	Polar	landscape	cc32ba753ab76f5cb656bc984f92ae0d0a4effc1	Giles Laurent	CC BY-SA 4.0	.5	.5
+46674176	antarctica	Deception Island, Antarctica	Polar	landscape	327f6debc84ae44c9be64da4b2c43d5a85870289	Godot13	CC BY-SA 4.0	.5	.5
