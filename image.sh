@@ -60,6 +60,9 @@ printf '[keyfile]\nunmanaged-devices=none\n' > "$R/etc/NetworkManager/conf.d/10-
 # live user
 chroot "$R" id user >/dev/null 2>&1 || chroot "$R" useradd -m -s /bin/bash -c User -G sudo,audio,video,plugdev,netdev user
 chroot "$R" passwd -d user >/dev/null
+# the live user has no password, so its password store is a plain one (installed users get one locked with their own password)
+K="$R/home/user/.local/share/keyrings"; mkdir -p "$K"; printf '[keyring]\ndisplay-name=Default\nctime=0\nmtime=0\nlock-on-idle=false\nlock-after=false\n' > "$K/Default.keyring"; printf Default > "$K/default"
+chmod 700 "$K"; chmod 600 "$K"/*; chroot "$R" chown -R user:user /home/user/.local
 echo 'user ALL=(ALL) NOPASSWD:ALL' > "$R/etc/sudoers.d/live"; chmod 440 "$R/etc/sudoers.d/live"
 chroot "$R" systemctl -q enable lightdm NetworkManager systemd-resolved systemd-timesyncd || true
 chroot "$R" systemctl -q set-default graphical.target
