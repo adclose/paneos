@@ -1,0 +1,59 @@
+# Builds the ISO on every push. To publish: Actions > Build ISO > Run workflow, and enter a version such as v1.1.
+name: Build ISO
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', '*.png']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version to publish, such as v1.1 (empty: build only)'
+        required: false
+        default: ''
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: Tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mmdebstrap xorriso squashfs-tools mtools dosfstools grub-pc-bin grub-efi-amd64-bin grub-common
+      - name: Base system
+        run: sudo ./base.sh
+      - name: ISO
+        run: |
+          sudo ./image.sh
+          sha256sum paneos.iso | tee SHA256SUMS
+      - uses: actions/upload-artifact@v7
+        with:
+          name: paneos
+          path: |
+            paneos.iso
+            SHA256SUMS
+            packages-manifest.txt
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error
+  release:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && inputs.version != ''
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: RELEASE_NOTES.md
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: paneos
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: gh release create "$VERSION" --target "$GITHUB_SHA" --title "PaneOS $VERSION" --notes-file RELEASE_NOTES.md paneos.iso SHA256SUMS packages-manifest.txt

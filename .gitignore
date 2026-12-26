@@ -4,3 +4,4 @@ work/
 *.iso.part*
 *.log
 packages-manifest.txt
+SHA256SUMS
