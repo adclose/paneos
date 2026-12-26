@@ -1,0 +1,6 @@
+rootfs/
+work/
+*.iso
+*.iso.part*
+*.log
+packages-manifest.txt

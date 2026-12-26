@@ -1,0 +1,4 @@
+[Desktop Entry]
+Type=Application
+Name=PaneOS window overview
+Exec=xfdashboard --daemonize

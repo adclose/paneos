@@ -1,0 +1,201 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""PaneOS Start menu. First run stays resident; running it again toggles the menu."""
+import sys, os, json, pwd, subprocess
+import gi
+gi.require_version("Gtk", "3.0"); gi.require_version("Gdk", "3.0"); gi.require_version("GdkX11", "3.0")
+from gi.repository import Gtk, Gdk, GdkX11, Gio, GLib, Pango
+
+BAR = 48
+RECENT = os.path.join(GLib.get_user_data_dir(), "paneos-start-recent.json")
+PINNED = ["rustyfiles", "xfce4-terminal", "org.xfce.mousepad", "xfce-settings-manager", "galculator",
+          "xfce4-taskmanager", "org.xfce.ristretto", "xfce4-screenshooter", "xfce-display-settings",
+          "org.pulseaudio.pavucontrol", "org.gnome.DejaDup", "paneos-install"]
+CSS = b"""
+window.start { background: transparent; }
+.panel { background: rgba(243,243,243,0.98); border-radius: 9px; border: 1px solid rgba(0,0,0,0.14); }
+.panel, .panel label { font-family: Selawik, sans-serif; color: #1b1b1b; }
+.search { background: #fff; border-radius: 18px; border: 1px solid #d5d5d5; padding: 4px 12px; min-height: 28px; box-shadow: none; font-size: 13px; }
+.search:focus { border-color: #0067c0; }
+.head { font-size: 14px; font-weight: bold; }
+.panel button { background: transparent; border: 1px solid transparent; box-shadow: none; border-radius: 5px; padding: 6px; }
+.panel button:hover, .panel button:focus { background: rgba(255,255,255,0.95); border-color: rgba(0,0,0,0.06); }
+.panel button.pill { background: #fbfbfb; border: 1px solid #dcdcdc; padding: 2px 10px; font-size: 12px; }
+.tile label { font-size: 12px; } .row label { font-size: 13px; } .dim { color: #666; font-size: 12px; }
+.foot { background: rgba(232,234,238,0.98); border-top: 1px solid rgba(0,0,0,0.08); border-radius: 0 0 9px 9px; padding: 8px 44px; }
+.avatar { background: #0067c0; border-radius: 16px; min-width: 32px; min-height: 32px; }
+.avatar label { color: #fff; font-weight: bold; }
+.panel scrolledwindow, .panel viewport, .panel stack, .panel flowbox { background: transparent; }
+"""
+
+def img(app, size):
+    i = Gtk.Image.new_from_gicon(app.get_icon() or Gio.ThemedIcon.new("application-x-executable"), Gtk.IconSize.DND)
+    i.set_pixel_size(size); return i
+
+class Start(Gtk.Application):
+    def __init__(self):
+        super().__init__(application_id="org.paneos.Start", flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
+        self.win = None
+
+    def do_command_line(self, cl):
+        first = self.win is None
+        if first:
+            self.build(); self.hold()
+        if not (first and "--daemon" in cl.get_arguments()):
+            self.toggle()
+        return 0
+
+    # ---- construction
+    def build(self):
+        p = Gtk.CssProvider(); p.load_from_data(CSS)
+        Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), p, 900)
+        w = self.win = Gtk.Window(title="Start", decorated=False, skip_taskbar_hint=True, skip_pager_hint=True, resizable=False)
+        w.set_type_hint(Gdk.WindowTypeHint.UTILITY); w.set_keep_above(True); w.stick()
+        w.set_app_paintable(True); w.get_style_context().add_class("start")
+        v = w.get_screen().get_rgba_visual()
+        if v: w.set_visual(v)
+        w.connect("key-press-event", self.key)
+        w.connect("notify::is-active", self.focus_changed)
+        w.connect("delete-event", lambda *a: self.hide() or True)
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL); root.get_style_context().add_class("panel")
+        self.root = root; w.add(root)
+        self.search = Gtk.SearchEntry(placeholder_text="Search for apps and settings")
+        self.search.get_style_context().add_class("search")
+        for s in ("start", "end"): getattr(self.search, f"set_margin_{s}")(32)
+        self.search.set_margin_top(28); self.search.set_margin_bottom(14)
+        self.search.connect("search-changed", self.filter); self.search.connect("activate", self.launch_first)
+        root.pack_start(self.search, False, False, 0)
+        self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=90)
+        root.pack_start(self.stack, True, True, 0)
+        self.home = Gtk.Box(orientation=Gtk.Orientation.VERTICAL); self.stack.add_named(self.home, "home")
+        self.all, self.all_box = self.listing("All apps", "‹  Back", "home"); self.stack.add_named(self.all, "all")
+        self.res, self.res_box = self.listing("Best match", None, None); self.stack.add_named(self.res, "res")
+        root.pack_end(self.footer(), False, False, 0)
+        root.show_all()
+
+    def header(self, text, button=None, to=None):
+        b = Gtk.Box(); b.set_margin_start(52); b.set_margin_end(52); b.set_margin_top(8); b.set_margin_bottom(8)
+        l = Gtk.Label(label=text, xalign=0); l.get_style_context().add_class("head"); b.pack_start(l, True, True, 0)
+        if button:
+            x = Gtk.Button(label=button); x.get_style_context().add_class("pill")
+            x.connect("clicked", lambda *_: self.stack.set_visible_child_name(to)); b.pack_end(x, False, False, 0)
+        return b
+
+    def listing(self, title, button, to):
+        o = Gtk.Box(orientation=Gtk.Orientation.VERTICAL); o.pack_start(self.header(title, button, to), False, False, 0)
+        s = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER); inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        inner.set_margin_start(44); inner.set_margin_end(44); s.add(inner); o.pack_start(s, True, True, 0)
+        return o, inner
+
+    def footer(self):
+        f = Gtk.Box(spacing=10); f.get_style_context().add_class("foot")
+        u = pwd.getpwuid(os.getuid()); name = u.pw_gecos.split(",")[0] or u.pw_name
+        a = Gtk.Box(); a.get_style_context().add_class("avatar"); a.set_valign(Gtk.Align.CENTER)
+        a.pack_start(Gtk.Label(label=name[0].upper()), True, True, 0)
+        f.pack_start(a, False, False, 0); f.pack_start(Gtk.Label(label=name), False, False, 0)
+        pb = Gtk.MenuButton(); pb.add(Gtk.Image.new_from_icon_name("system-shutdown-symbolic", Gtk.IconSize.LARGE_TOOLBAR))
+        pb.set_tooltip_text("Power"); m = self.power = Gtk.Menu()
+        for text, cmd in (("Lock", ["dm-tool", "lock"]), ("Sign out", ["xfce4-session-logout", "--logout", "--fast"]),
+                          ("Sleep", ["systemctl", "suspend"]), ("Shut down", ["systemctl", "poweroff"]), ("Restart", ["systemctl", "reboot"])):
+            i = Gtk.MenuItem(label=text); i.connect("activate", lambda _, c=cmd: (self.hide(), subprocess.Popen(c))); m.append(i)
+        m.show_all(); pb.set_popup(m); pb.set_direction(Gtk.ArrowType.UP)
+        f.pack_end(pb, False, False, 0); return f
+
+    # ---- content
+    def apps(self):
+        return sorted((a for a in Gio.AppInfo.get_all() if a.should_show()), key=lambda a: a.get_display_name().lower())
+
+    def tile(self, a):
+        b = Gtk.Button(); b.get_style_context().add_class("tile"); x = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        l = Gtk.Label(label=a.get_display_name(), ellipsize=Pango.EllipsizeMode.END, max_width_chars=11, justify=Gtk.Justification.CENTER)
+        x.pack_start(img(a, 32), False, False, 2); x.pack_start(l, False, False, 0); b.add(x)
+        b.set_size_request(88, 78); b.set_tooltip_text(a.get_description() or a.get_display_name())
+        b.connect("clicked", lambda *_: self.launch(a)); return b
+
+    def row(self, a, size=24):
+        b = Gtk.Button(); b.get_style_context().add_class("row"); x = Gtk.Box(spacing=12)
+        x.pack_start(img(a, size), False, False, 2)
+        x.pack_start(Gtk.Label(label=a.get_display_name(), xalign=0, ellipsize=Pango.EllipsizeMode.END), True, True, 0); b.add(x)
+        b.connect("clicked", lambda *_: self.launch(a)); return b
+
+    def refresh(self):
+        self.list = self.apps(); by = {a.get_id(): a for a in self.list}
+        for c in self.home.get_children() + self.all_box.get_children(): c.destroy()
+        self.home.pack_start(self.header("Pinned", "All  ›", "all"), False, False, 0)
+        g = Gtk.Grid(column_homogeneous=True, row_spacing=4); g.set_halign(Gtk.Align.CENTER)
+        for n, a in enumerate(by[p + ".desktop"] for p in PINNED if p + ".desktop" in by): g.attach(self.tile(a), n % 6, n // 6, 1, 1)
+        self.home.pack_start(g, False, False, 0)
+        h = self.header("Recommended"); h.set_margin_top(22); self.home.pack_start(h, False, False, 0)
+        rec = [by[i] for i in self.recent() if i in by][:6]
+        if rec:
+            r = Gtk.Grid(column_homogeneous=True, column_spacing=8); r.set_margin_start(44); r.set_margin_end(44)
+            for n, a in enumerate(rec): r.attach(self.row(a, 28), n % 2, n // 2, 1, 1)
+        else:
+            r = Gtk.Label(label="Apps you open will show up here.", xalign=0); r.get_style_context().add_class("dim"); r.set_margin_start(52)
+        self.home.pack_start(r, False, False, 0)
+        letter = None
+        for a in self.list:
+            c = a.get_display_name()[:1].upper()
+            if c != letter:
+                letter = c; l = Gtk.Label(label=c, xalign=0); l.get_style_context().add_class("dim"); l.set_margin_start(12); l.set_margin_top(8)
+                self.all_box.pack_start(l, False, False, 2)
+            self.all_box.pack_start(self.row(a), False, False, 0)
+        self.home.show_all(); self.all_box.show_all()
+
+    def filter(self, *_):
+        q = self.search.get_text().strip().lower()
+        if not q: self.stack.set_visible_child_name("home"); return
+        def score(a):
+            n = a.get_display_name().lower(); more = " ".join(filter(None, [a.get_description(), a.get_executable(), *(a.get_keywords() or [])])).lower()
+            return 0 if n.startswith(q) else 1 if f" {q}" in n else 2 if q in n else 3 if q in more else None
+        self.hits = [a for s, _, a in sorted((score(a), i, a) for i, a in enumerate(self.list) if score(a) is not None)][:12]
+        for c in self.res_box.get_children(): c.destroy()
+        for a in self.hits: self.res_box.pack_start(self.row(a, 32), False, False, 0)
+        if not self.hits: self.res_box.pack_start(Gtk.Label(label="No results"), False, False, 20)
+        self.res_box.show_all(); self.stack.set_visible_child_name("res")
+
+    def launch_first(self, *_):
+        self.filter()
+        if self.search.get_text().strip() and self.hits: self.launch(self.hits[0])
+
+    def recent(self):
+        try: return json.load(open(RECENT))
+        except Exception: return []
+
+    def launch(self, a):
+        self.hide()
+        r = [a.get_id()] + [i for i in self.recent() if i != a.get_id()]
+        try:
+            os.makedirs(os.path.dirname(RECENT), exist_ok=True); json.dump(r[:12], open(RECENT, "w"))
+        except OSError: pass
+        a.launch([], Gdk.Display.get_default().get_app_launch_context())
+
+    # ---- showing
+    def toggle(self):
+        self.hide() if self.win.get_visible() else self.show()
+
+    def show(self):
+        self.refresh(); self.search.set_text(""); self.stack.set_visible_child_name("home")
+        d = Gdk.Display.get_default(); m = d.get_primary_monitor() or d.get_monitor(0); g = m.get_geometry()
+        w, h = min(640, g.width - 24), min(700, g.height - BAR - 24)
+        self.win.set_size_request(w, h); self.win.resize(w, h)
+        self.win.move(g.x + (g.width - w) // 2, g.y + g.height - BAR - 12 - h)
+        self.win.show(); self.win.present_with_time(GdkX11.x11_get_server_time(self.win.get_window())); self.search.grab_focus()
+
+    def focus_changed(self, *_):
+        # Clicking anywhere else closes the menu, as on Windows (its own power menu doesn't count)
+        def check():
+            if self.win.get_visible() and not self.win.is_active() and not self.power.get_visible(): self.hide()
+            return False
+        if not self.win.is_active(): GLib.timeout_add(120, check)
+
+    def hide(self):
+        self.win.hide()
+
+    def key(self, w, e):
+        if e.keyval in (Gdk.KEY_Escape, Gdk.KEY_Super_L, Gdk.KEY_Super_R): self.hide(); return True
+        if e.keyval == Gdk.KEY_F1 and e.state & Gdk.ModifierType.MOD1_MASK: self.hide(); return True
+        if not self.search.has_focus() and e.string and e.string.isprintable() and not e.string.isspace(): self.search.grab_focus_without_selecting()
+        return False
+
+sys.exit(Start().run(sys.argv))

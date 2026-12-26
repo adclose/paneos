@@ -1,0 +1,59 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# PaneOS installer: erases ONE chosen disk and copies the live system to it (BIOS and UEFI).
+# Unattended test use: PANEOS_DISK=/dev/vda PANEOS_NAME=.. PANEOS_USER=.. PANEOS_PASS=.. paneos-install --unattended
+set -Eeuo pipefail
+T="Install PaneOS"; SRC=/run/live/rootfs/filesystem.squashfs; M=/mnt/paneos-target; AUTO=${1:-}
+say(){ if [ "$AUTO" = --unattended ]; then echo "$2"; else zenity --"$1" --title "$T" --width 440 --text "$2" || true; fi; }
+die(){ say error "$1"; exit 1; }
+[ "$(id -u)" = 0 ] || die "Run this with sudo."
+[ -d "$SRC" ] || die "Run the installer from the PaneOS live USB."
+# never offer the stick we booted from
+MED=$(findmnt -no SOURCE /run/live/medium || true); LIVE=$(lsblk -no PKNAME "$MED" 2>/dev/null | head -1 || true); LIVE=${LIVE:-$(basename "${MED:-none}")}
+if [ "$AUTO" = --unattended ]; then
+  DISK=$PANEOS_DISK NAME=$PANEOS_NAME USR=$PANEOS_USER PASS=$PANEOS_PASS
+else
+  rows=(); while read -r n s m; do [ "$n" = "$LIVE" ] || rows+=("/dev/$n" "$s" "${m:-Disk}"); done < <(lsblk -dnb -e 7,11,252:1 -o NAME,SIZE,MODEL | awk '$2>8e9{printf "%s %.0fGB ",$1,$2/1e9; $1=$2="";print}')
+  [ ${#rows[@]} -gt 0 ] || die "No disk of 8 GB or more was found."
+  DISK=$(zenity --list --title "$T" --width 560 --height 320 --text "Choose the disk to install to. <b>Everything on it will be erased.</b>" --column Disk --column Size --column Model "${rows[@]}") || exit 0
+  [ -n "$DISK" ] || exit 0
+  F=$(zenity --forms --title "$T" --text "Create your account" --separator=$'\x1f' --add-entry "Your name" --add-entry "User name (lowercase)" --add-password "Password" --add-password "Password again") || exit 0
+  IFS=$'\x1f' read -r NAME USR PASS P2 <<<"$F"
+  [ -n "$PASS" ] && [ "$PASS" = "$P2" ] || die "The passwords are empty or don't match. Nothing was changed."
+  C=$(zenity --entry --title "$T" --width 440 --text "This permanently erases $DISK. Type ERASE to continue.") || exit 0
+  [ "$C" = ERASE ] || die "Cancelled. Nothing was changed."
+fi
+NAME=${NAME//[:,]/}
+[[ $USR =~ ^[a-z][a-z0-9_-]{0,30}$ ]] || die "The user name must be lowercase letters and numbers. Nothing was changed."
+[ -b "$DISK" ] && [ "$(basename "$DISK")" != "$LIVE" ] || die "That disk can't be used. Nothing was changed."
+[ -z "$(lsblk -nro MOUNTPOINT "$DISK" | tr -d '\n ')" ] || die "$DISK is in use. Eject it first. Nothing was changed."
+work(){
+  local p=$DISK; [[ $DISK =~ [0-9]$ ]] && p=${DISK}p
+  echo "5"; echo "# Preparing the disk"
+  wipefs -aq "$DISK"; parted -s "$DISK" mklabel gpt mkpart bios 1MiB 3MiB set 1 bios_grub on mkpart esp fat32 3MiB 515MiB set 2 esp on mkpart root ext4 515MiB 100%
+  udevadm settle; mkfs.vfat -F32 "${p}2" >/dev/null; mkfs.ext4 -qF -L PaneOS "${p}3"
+  mkdir -p $M; mount "${p}3" $M; mkdir -p $M/boot/efi; mount "${p}2" $M/boot/efi
+  echo "15"; echo "# Copying files"
+  rsync -aHAX "$SRC"/ $M/
+  echo "75"; echo "# Setting up"
+  printf 'UUID=%s / ext4 defaults,noatime 0 1\nUUID=%s /boot/efi vfat umask=0077 0 2\n' "$(blkid -s UUID -o value "${p}3")" "$(blkid -s UUID -o value "${p}2")" > $M/etc/fstab
+  for d in dev proc sys run; do mount --rbind /$d $M/$d; mount --make-rslave $M/$d; done
+  rm -f $M/etc/lightdm/lightdm.conf.d/90-live-autologin.conf $M/etc/sudoers.d/live $M/usr/share/applications/paneos-install.desktop
+  chroot $M userdel -r user 2>/dev/null || true
+  chroot $M useradd -m -s /bin/bash -c "$NAME" -G sudo,audio,video,plugdev,netdev,bluetooth "$USR"
+  printf '%s:%s\n' "$USR" "$PASS" | chroot $M chpasswd
+  rm -f $M/etc/machine-id; chroot $M systemd-machine-id-setup >/dev/null 2>&1
+  echo "85"; echo "# Installing the boot loader"
+  chroot $M grub-install --target=i386-pc "$DISK" >&2
+  chroot $M grub-install --target=x86_64-efi --efi-directory=/boot/efi --removable --no-nvram >&2
+  chroot $M update-grub >&2
+  sync; umount -R $M; echo "100"
+}
+trap 'umount -R $M 2>/dev/null || true' EXIT
+if [ "$AUTO" = --unattended ]; then work; else
+  LOG=/tmp/paneos-install.log; set +e
+  ( set -e; work ) 2>$LOG | zenity --progress --title "$T" --width 440 --auto-close --no-cancel
+  rc=${PIPESTATUS[0]}; set -e
+  [ "$rc" = 0 ] || die "Installation failed. Details are in $LOG"
+fi
+say info "PaneOS is installed. Restart and remove the USB stick."

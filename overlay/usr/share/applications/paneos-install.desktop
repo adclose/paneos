@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Install PaneOS
+Comment=Copy PaneOS from this USB stick to a disk
+Exec=sudo -E /usr/bin/paneos-install
+Icon=system-software-install
+Categories=System;

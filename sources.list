@@ -1,0 +1,3 @@
+deb http://archive.ubuntu.com/ubuntu resolute main restricted universe
+deb http://archive.ubuntu.com/ubuntu resolute-updates main restricted universe
+deb http://security.ubuntu.com/ubuntu resolute-security main restricted universe

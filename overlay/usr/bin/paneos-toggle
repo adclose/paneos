@@ -1,0 +1,9 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# paneos-toggle night | dnd
+S=${XDG_RUNTIME_DIR:-/tmp}/paneos-night
+case $1 in
+night) if [ -e "$S" ]; then redshift -x >/dev/null; rm -f "$S"; else redshift -P -O 3700 >/dev/null && touch "$S"; fi;;
+dnd) xfconf-query -c xfce4-notifyd -p /do-not-disturb >/dev/null 2>&1 && xfconf-query -c xfce4-notifyd -p /do-not-disturb -T || xfconf-query -c xfce4-notifyd -p /do-not-disturb -n -t bool -s true;;
+*) echo "usage: paneos-toggle night|dnd"; exit 2;;
+esac

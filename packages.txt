@@ -1,0 +1,24 @@
+# kernel + live boot
+linux-image-generic initramfs-tools live-boot live-boot-initramfs-tools zstd
+linux-firmware-intel-graphics linux-firmware-intel-wireless linux-firmware-amd-graphics linux-firmware-realtek linux-firmware-mediatek firmware-sof-signed wireless-regdb
+# base
+systemd-sysv systemd-resolved systemd-timesyncd dbus-user-session libpam-systemd sudo locales tzdata ca-certificates less nano kmod udev
+# network, sound
+network-manager wpasupplicant network-manager-applet pipewire-pulse wireplumber pipewire-alsa rtkit bluez
+# display
+xserver-xorg-core xserver-xorg-input-libinput x11-xserver-utils xinit xinput libgl1-mesa-dri mesa-vulkan-drivers libegl1 lightdm lightdm-gtk-greeter
+# desktop
+xfce4-session xfwm4 xfce4-panel xfdesktop4 xfce4-settings xfconf xfce4-docklike-plugin xfce4-pulseaudio-plugin xfce4-power-manager xfce4-notifyd pavucontrol
+xfce4-terminal mousepad xfce4-taskmanager xfce4-screenshooter ristretto galculator lxpolkit
+python3-gi gir1.2-gtk-3.0 gir1.2-wnck-3.0 librsvg2-common xdg-utils xdg-user-dirs gvfs-backends gvfs-fuse udisks2 upower
+fontconfig fonts-dejavu-core fonts-cascadia-code
+# installing to disk
+grub-pc-bin grub-efi-amd64-bin grub2-common parted dosfstools e2fsprogs rsync zenity efibootmgr
+# rustyfiles runtime
+libxcb1 libxcb-xkb1 libxkbcommon0 libxkbcommon-x11-0 libwayland-client0 libwayland-egl1 libvulkan1
+apt ubuntu-keyring xfce4-appfinder xcape
+libglib2.0-bin
+# Mac-inspired features: overview, clipboard history, backups, night light
+xfdashboard xfce4-clipman deja-dup redshift gir1.2-gdkx11-3.0 xclip
+gnome-keyring libpam-gnome-keyring
+libnotify-bin

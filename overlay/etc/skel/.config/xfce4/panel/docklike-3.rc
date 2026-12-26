@@ -1,0 +1,11 @@
+[user]
+pinned=/usr/local/share/applications/rustyfiles.desktop;/usr/share/applications/xfce4-terminal.desktop;/usr/share/applications/org.xfce.mousepad.desktop;/usr/share/applications/xfce-settings-manager.desktop;
+noWindowsListIfSingle=true
+indicatorStyle=5
+inactiveIndicatorStyle=5
+indicatorOrientation=1
+indicatorColorFromTheme=false
+indicatorColor=rgb(0,103,192)
+inactiveColor=rgb(140,140,140)
+forceIconSize=true
+iconSize=26

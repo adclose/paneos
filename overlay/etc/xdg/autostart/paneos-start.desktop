@@ -1,0 +1,4 @@
+[Desktop Entry]
+Type=Application
+Name=PaneOS Start menu
+Exec=paneos-start --daemon

@@ -1,0 +1,62 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Stage 2: apply the PaneOS look, add rustyfiles, and pack a bootable BIOS+UEFI ISO (run as root)
+set -e; cd "$(dirname "$0")"; umask 022
+R=$PWD/work/root; DEB=${DEB:-$(ls debs/rustyfiles_*_amd64.deb | tail -1)}
+if [ -z "$FAST" ]; then
+rm -rf work; mkdir -p work/iso/live work/iso/boot/grub; cp -a rootfs "$R"
+cp dpkg-excludes "$R/etc/dpkg/dpkg.cfg.d/90paneos"; rm -f "$R"/etc/dpkg/dpkg.cfg.d/99mmdebstrap
+cp sources.list "$R/etc/apt/sources.list"
+cp -a themes/. "$R/usr/share/themes/"; cp -a icons/. "$R/usr/share/icons/"
+fi
+cp -rP --no-preserve=ownership overlay/. "$R/"; chmod 755 "$R"/usr/bin/paneos-* "$R"/usr/local/bin/*
+# rustyfiles package
+cp "$DEB" "$R/tmp/rf.deb"; chroot "$R" dpkg -i /tmp/rf.deb; rm "$R/tmp/rf.deb"
+# hide entries a Windows user would never look for
+for f in xfce4-file-manager xfce4-mail-reader xfce4-web-browser xfce4-terminal-emulator python3.14 org.gnome.Zenity panel-desktop-handler panel-preferences xfce4-notifyd-config xfce4-accessibility-settings xfce4-color-settings xfce-wmtweaks-settings xfce-workspaces-settings xfce4-settings-editor xfce4-session-logout org.xfce.mousepad-settings xfce4-terminal-settings xfce4-clipman xfce4-clipman-settings org.xfce.xfdashboard-settings org.xfce.xfdashboard redshift redshift-gtk xfce-session-settings xfce4-mime-settings xfce4-power-manager-settings xfce-ui-settings xfce-wm-settings; do
+  D="$R/usr/share/applications/$f.desktop"; [ -f "$D" ] && { grep -q ^NoDisplay= "$D" && sed -i 's/^NoDisplay=.*/NoDisplay=true/' "$D" || sed -i '0,/^\[Desktop Entry\]/s//&\nNoDisplay=true/' "$D"; }; done
+nm(){ [ -f "$R/usr/share/applications/$1.desktop" ] && sed -i "/^Name\[/d;/^GenericName/d;0,/^Name=.*/s//Name=$2/" "$R/usr/share/applications/$1.desktop"; }
+nm xfce4-terminal Terminal; nm org.xfce.mousepad Notepad; nm galculator Calculator; nm xfce4-taskmanager "Task Manager"; nm org.xfce.ristretto Photos; nm xfce4-screenshooter "Snipping Tool"; nm xfce-settings-manager Settings; nm xfce-display-settings Display; nm org.pulseaudio.pavucontrol Sound; nm nm-connection-editor "Network Connections"
+nm org.gnome.DejaDup Backup; nm xfce4-appfinder "Search Apps"; nm xfce4-run Run
+# identity
+cat > "$R/etc/os-release" <<X
+NAME="PaneOS"
+PRETTY_NAME="PaneOS 1.1 (based on Ubuntu 26.04 LTS)"
+VERSION_ID="26.04"
+VERSION_CODENAME=resolute
+UBUNTU_CODENAME=resolute
+ID=paneos
+ID_LIKE="ubuntu debian"
+X
+ln -sf /usr/share/zoneinfo/${TZONE:-America/Denver} "$R/etc/localtime"; echo ${TZONE:-America/Denver} > "$R/etc/timezone"
+echo paneos > "$R/etc/hostname"; printf '127.0.0.1 localhost\n127.0.1.1 paneos\n' > "$R/etc/hosts"
+sed -i 's/^# *en_US.UTF-8/en_US.UTF-8/' "$R/etc/locale.gen"; chroot "$R" locale-gen >/dev/null; echo LANG=en_US.UTF-8 > "$R/etc/default/locale"
+echo 'GRUB_DISTRIBUTOR=PaneOS
+GRUB_TIMEOUT=2
+GRUB_CMDLINE_LINUX_DEFAULT="quiet loglevel=3"' > "$R/etc/default/grub"
+printf 'network:\n  version: 2\n  renderer: NetworkManager\n' > "$R/tmp/np"; [ -d "$R/etc/netplan" ] && install -m600 "$R/tmp/np" "$R/etc/netplan/01-nm.yaml"; rm -f "$R/tmp/np"
+printf '[keyfile]\nunmanaged-devices=none\n' > "$R/etc/NetworkManager/conf.d/10-paneos.conf"
+# live user
+chroot "$R" id user >/dev/null 2>&1 || chroot "$R" useradd -m -s /bin/bash -c User -G sudo,audio,video,plugdev,netdev user
+chroot "$R" passwd -d user >/dev/null
+echo 'user ALL=(ALL) NOPASSWD:ALL' > "$R/etc/sudoers.d/live"; chmod 440 "$R/etc/sudoers.d/live"
+chroot "$R" systemctl -q enable lightdm NetworkManager systemd-resolved systemd-timesyncd || true
+chroot "$R" systemctl -q set-default graphical.target
+ln -sf /lib/systemd/system/lightdm.service "$R/etc/systemd/system/display-manager.service"
+chroot "$R" fc-cache -f; chroot "$R" update-desktop-database -q || true
+if [ -z "$FAST" ]; then chroot "$R" update-initramfs -u -k all; fi
+chroot "$R" dpkg-query -W -f "\${binary:Package}\t\${Version}\t\${source:Package}\t\${source:Version}\n" > packages-manifest.txt
+rm -rf "$R"/var/lib/apt/lists/* "$R"/var/cache/apt/*.bin "$R"/var/log/*.log "$R"/tmp/*; : > "$R/etc/machine-id"
+cp -L "$R/boot/vmlinuz" work/iso/live/vmlinuz; cp -L "$R/boot/initrd.img" work/iso/live/initrd.img
+cat > work/iso/boot/grub/grub.cfg <<'X'
+set timeout=3
+set default=0
+insmod all_video
+menuentry "PaneOS" { linux /live/vmlinuz boot=live quiet loglevel=3 noeject $extra; initrd /live/initrd.img }
+menuentry "PaneOS (safe graphics)" { linux /live/vmlinuz boot=live nomodeset noeject; initrd /live/initrd.img }
+menuentry "PaneOS (load to RAM, then remove the USB stick)" { linux /live/vmlinuz boot=live toram quiet; initrd /live/initrd.img }
+X
+rm -f work/iso/live/filesystem.squashfs
+mksquashfs "$R" work/iso/live/filesystem.squashfs -comp ${COMP:-xz} -b 1M -noappend -quiet -no-progress -wildcards -e 'proc/*' 'sys/*' 'dev/*' 'run/*'
+grub-mkrescue -o "${OUT:-paneos.iso}" work/iso -- -volid PANEOS 2>&1 | tail -1
+ls -lh "${OUT:-paneos.iso}"

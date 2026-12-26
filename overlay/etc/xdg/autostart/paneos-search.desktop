@@ -1,0 +1,4 @@
+[Desktop Entry]
+Type=Application
+Name=PaneOS Search
+Exec=paneos-search --daemon

@@ -1,0 +1,13 @@
+theme = "light"
+windows_file_explorer_theme = true
+icon_theme = "freedesktop"
+sidebar_windows_icons = true
+toolbar_windows_icons = true
+menu_windows_icons = true
+show_dot_files = false
+preview_open = false
+whats_new_seen = "1.3.4"
+font = "Selawik"
+icon_theme_pack = "Fluent-light"
+sidebar_hidden = ["tags"]
+home_hidden = ["tags"]

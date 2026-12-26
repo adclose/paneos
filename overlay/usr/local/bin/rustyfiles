@@ -1,0 +1,4 @@
+#!/bin/bash
+# Opens freedesktop "trash:" links in rustyfiles, which has its own address for the Recycle Bin
+a=(); for x; do case $x in trash:*) a+=("shell:RecycleBinFolder");; *) a+=("$x");; esac; done
+exec /usr/bin/rustyfiles "${a[@]}"

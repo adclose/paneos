@@ -1,0 +1,10 @@
+[Desktop Entry]
+Version=1.0
+Type=X-XFCE-Helper
+Name=rustyfiles
+Icon=rustyfiles
+StartupNotify=true
+X-XFCE-Binaries=rustyfiles;
+X-XFCE-Category=FileManager
+X-XFCE-Commands=%B;
+X-XFCE-CommandsWithParameter=%B "%s";

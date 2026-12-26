@@ -1,0 +1,199 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""PaneOS Search: one box for apps, files, sums, unit conversions and quick actions (Win+Space).
+First run stays resident; running it again toggles the box."""
+import sys, os, ast, operator, re, subprocess, threading
+import gi
+for n, v in (("Gtk", "3.0"), ("Gdk", "3.0"), ("GdkX11", "3.0")): gi.require_version(n, v)
+from gi.repository import Gtk, Gdk, GdkX11, Gio, GLib, Pango
+
+HOME = os.path.expanduser("~"); MAX_FILES = 200000
+CSS = b"""
+window.spot { background: transparent; }
+.box { background: rgba(249,249,251,0.98); border: 1px solid rgba(0,0,0,0.16); border-radius: 14px; }
+.box, .box label { font-family: Selawik, sans-serif; color: #1b1b1b; }
+.box entry { font-size: 22px; background: transparent; border: none; box-shadow: none; outline: none; padding: 12px 18px; min-height: 34px; }
+.box list, .box list row { background: transparent; }
+.box list row { border-radius: 8px; padding: 6px 10px; margin: 1px 8px; }
+.box list row:selected { background: #0067c0; }
+.box list row:selected label { color: #fff; }
+.name { font-size: 14px; } .sub { font-size: 11px; color: #6a6a6a; } .hint { font-size: 11px; color: #777; padding: 6px 18px 10px; }
+"""
+OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv, ast.Mod: operator.mod,
+       ast.FloorDiv: operator.floordiv, ast.USub: operator.neg, ast.UAdd: operator.pos}
+UNITS = {"mm": ("l", .001), "cm": ("l", .01), "m": ("l", 1), "km": ("l", 1000), "in": ("l", .0254), "ft": ("l", .3048), "yd": ("l", .9144),
+         "mi": ("l", 1609.344), "miles": ("l", 1609.344), "g": ("w", 1), "kg": ("w", 1000), "oz": ("w", 28.349523125), "lb": ("w", 453.59237),
+         "lbs": ("w", 453.59237), "ml": ("v", .001), "l": ("v", 1), "gal": ("v", 3.785411784), "cup": ("v", .2365882365), "cups": ("v", .2365882365),
+         "kb": ("b", 1e3), "mb": ("b", 1e6), "gb": ("b", 1e9), "tb": ("b", 1e12)}
+
+def calc(node):
+    if isinstance(node, ast.Expression): return calc(node.body)
+    if isinstance(node, ast.Constant) and type(node.value) in (int, float): return node.value
+    if isinstance(node, ast.UnaryOp) and type(node.op) in OPS: return OPS[type(node.op)](calc(node.operand))
+    if isinstance(node, ast.BinOp):
+        a, b = calc(node.left), calc(node.right)
+        if isinstance(node.op, ast.Pow):
+            if abs(b) > 100 or abs(a) > 1e6: raise ValueError
+            return a ** b
+        return OPS[type(node.op)](a, b)
+    raise ValueError
+
+def show_number(x):
+    if isinstance(x, complex): raise ValueError
+    return f"{x:,}" if isinstance(x, int) else f"{x:,.6g}" if abs(x) < 1e-3 or abs(x) >= 1e15 else f"{round(x, 6):,}".removesuffix(".0")
+
+def answer(q):
+    """A sum ('12*1.08') or a conversion ('5 mi to km', '72 f to c'), or None"""
+    m = re.fullmatch(r"\s*(-?[\d.,]+)\s*°?\s*([a-z]+)\s+(?:to|in)\s+°?([a-z]+)\s*", q.lower())
+    try:
+        if m:
+            n, a, b = float(m[1].replace(",", "")), m[2], m[3]
+            if (a, b) == ("f", "c"): return f"{show_number(round((n - 32) * 5 / 9, 2))} °C"
+            if (a, b) == ("c", "f"): return f"{show_number(round(n * 9 / 5 + 32, 2))} °F"
+            if a in UNITS and b in UNITS and UNITS[a][0] == UNITS[b][0]: return f"{show_number(n * UNITS[a][1] / UNITS[b][1])} {b}"
+            return None
+        if len(q) < 80 and re.search(r"\d\s*[-+*/^%x×÷(]", q) and re.fullmatch(r"[\d\s.,+\-*/^%x×÷()]+", q):
+            e = q.replace(",", "").replace("^", "**").replace("x", "*").replace("×", "*").replace("÷", "/").strip()
+            return show_number(calc(ast.parse(e, mode="eval")))
+    except (ValueError, SyntaxError, ZeroDivisionError, OverflowError, KeyError, TypeError, RecursionError): pass
+    return None
+
+ACTIONS = [("Lock", "system-lock-screen", "lock screen", "dm-tool lock"), ("Sleep", "system-suspend", "suspend", "systemctl suspend"),
+           ("Restart", "system-reboot", "reboot", "xfce4-session-logout --reboot"), ("Shut down", "system-shutdown", "power off", "xfce4-session-logout --halt"),
+           ("Mission overview", "preferences-system-windows", "all windows desktops spaces task view", "xfdashboard --toggle"),
+           ("Clipboard history", "edit-paste", "copied paste", "xfce4-clipman-history"),
+           ("Night light on or off", "redshift", "warm screen blue light night shift", "paneos-toggle night"),
+           ("Do not disturb on or off", "notification-disabled", "focus notifications silence", "paneos-toggle dnd"),
+           ("Take a screenshot", "applets-screenshooter", "snip capture", "xfce4-screenshooter -r"),
+           ("Share with nearby devices", "network-wireless", "ferry airdrop send phone", "rustyfiles --settings=addons/ferry"),
+           ("Recycle Bin", "user-trash", "trash deleted files", "rustyfiles shell:RecycleBinFolder")]
+
+class Item:
+    def __init__(s, name, sub, icon, run, reveal=None): s.name, s.sub, s.icon, s.run, s.reveal = name, sub, icon, run, reveal
+
+def rank(q, name):
+    n = name.lower()
+    if n.startswith(q): return 0
+    if re.search(r"(?:^|[\s_.\-])" + re.escape(q), n): return 1
+    return 2 if q in n else 3 if all(w in n for w in q.split()) else None
+
+class Search(Gtk.Application):
+    def __init__(self):
+        super().__init__(application_id="org.paneos.Search", flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
+        self.win = None; self.files = []; self.scanning = False; self.items = []
+
+    def do_command_line(self, cl):
+        first = self.win is None
+        if first: self.build(); self.hold(); self.scan()
+        if not (first and "--daemon" in cl.get_arguments()): self.hide() if self.win.get_visible() else self.show()
+        return 0
+
+    def build(self):
+        p = Gtk.CssProvider(); p.load_from_data(CSS); Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), p, 900)
+        w = self.win = Gtk.Window(title="Search", decorated=False, skip_taskbar_hint=True, skip_pager_hint=True, resizable=False)
+        w.set_type_hint(Gdk.WindowTypeHint.UTILITY); w.set_keep_above(True); w.stick(); w.set_app_paintable(True)
+        w.get_style_context().add_class("spot"); v = w.get_screen().get_rgba_visual()
+        if v: w.set_visual(v)
+        b = Gtk.Box(orientation=Gtk.Orientation.VERTICAL); b.get_style_context().add_class("box"); w.add(b); b.set_size_request(620, -1)
+        self.entry = Gtk.Entry(placeholder_text="Search apps, files, sums and actions")
+        self.entry.set_icon_from_icon_name(Gtk.EntryIconPosition.PRIMARY, "system-search-symbolic"); b.pack_start(self.entry, False, False, 0)
+        self.list = Gtk.ListBox(); b.pack_start(self.list, False, False, 0)
+        self.hint = Gtk.Label(xalign=0); self.hint.get_style_context().add_class("hint"); b.pack_start(self.hint, False, False, 0)
+        self.entry.connect("changed", lambda *_: self.update()); self.entry.connect("activate", lambda *_: self.go(False))
+        self.list.connect("row-activated", lambda _, r: self.go(False, r.get_index()))
+        w.connect("key-press-event", self.key); w.connect("notify::is-active", self.focus_changed); w.connect("delete-event", lambda *a: self.hide() or True)
+        b.show_all()
+
+    # ---- file names in the home folder, read again in the background each time the box opens
+    def scan(self):
+        if self.scanning: return
+        self.scanning = True
+        def work():
+            out = []
+            for d, ds, fs in os.walk(HOME):
+                ds[:] = [x for x in ds if not x.startswith(".") and x not in ("node_modules", "__pycache__")]
+                out += [(x, d, True) for x in ds] + [(x, d, False) for x in fs if not x.startswith(".")]
+                if len(out) > MAX_FILES: break
+            GLib.idle_add(done, out)
+        def done(out):
+            self.files = out; self.scanning = False
+            if self.win.get_visible() and self.entry.get_text(): self.update()
+            return False
+        threading.Thread(target=work, daemon=True).start()
+
+    def find(self, text):
+        q = text.strip().lower()
+        if not q: return []
+        found = []; a = answer(text)
+        if a: found.append(Item(a, "Press Enter to copy", "accessories-calculator", lambda: self.copy(a.replace(",", ""))))
+        apps = []
+        for x in Gio.AppInfo.get_all():
+            if not x.should_show(): continue
+            r = rank(q, x.get_display_name())
+            if r is None and len(q) > 2 and any(q in k.lower() for k in (x.get_keywords() or [])): r = 4
+            if r is not None: apps.append((r, x.get_display_name().lower(), x))
+        for _, _, x in sorted(apps, key=lambda t: t[:2])[:4]:
+            found.append(Item(x.get_display_name(), "App", x.get_icon(), lambda x=x: x.launch([], Gdk.Display.get_default().get_app_launch_context())))
+        for name, icon, words, cmd in ACTIONS:
+            if rank(q, name) in (0, 1, 2) or len(q) > 2 and q in words:
+                found.append(Item(name, "Action", icon, lambda c=cmd: subprocess.Popen(c.split(), start_new_session=True)))
+        hits = []
+        if len(q) > 1:
+            for n, d, is_dir in self.files:
+                r = rank(q, n)
+                if r is not None: hits.append((r, len(n), n, d, is_dir))
+        for _, _, n, d, is_dir in sorted(hits)[:max(3, 9 - len(found))]:
+            p = os.path.join(d, n)
+            icon = "folder" if is_dir else Gio.content_type_get_icon(Gio.content_type_guess(n, None)[0])
+            found.append(Item(n, d.replace(HOME, "~", 1), icon, lambda p=p: self.open(p), lambda p=p: subprocess.Popen(["rustyfiles", "--select", p], start_new_session=True)))
+        return found[:9]
+
+    def update(self):
+        for r in self.list.get_children(): r.destroy()
+        t = self.entry.get_text(); self.items = self.find(t)
+        for it in self.items:
+            h = Gtk.Box(spacing=12); g = it.icon if isinstance(it.icon, Gio.Icon) else Gio.ThemedIcon.new(it.icon or "application-x-executable")
+            i = Gtk.Image.new_from_gicon(g, Gtk.IconSize.DND); i.set_pixel_size(30); h.pack_start(i, False, False, 0)
+            v = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER)
+            for s, c in ((it.name, "name"), (it.sub, "sub")):
+                l = Gtk.Label(label=s, xalign=0, ellipsize=Pango.EllipsizeMode.MIDDLE); l.get_style_context().add_class(c); v.pack_start(l, False, False, 0)
+            h.pack_start(v, True, True, 0); self.list.add(h)
+        self.list.show_all()
+        if self.items: self.list.select_row(self.list.get_row_at_index(0))
+        self.hint.set_text("Enter to open   ·   Ctrl+Enter to show a file in RustyFiles" if self.items else "No results" if t.strip() else "Try an app, a file name, 18% of a bill as 84*0.18, or 5 mi to km")
+        self.win.resize(620, 1)
+
+    # ---- what a row does
+    def go(self, reveal, index=None):
+        r = self.list.get_selected_row(); i = index if index is not None else r.get_index() if r else -1
+        if not 0 <= i < len(self.items): return
+        it = self.items[i]; self.hide(); (it.reveal if reveal and it.reveal else it.run)()
+
+    def copy(self, s):
+        c = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD); c.set_text(s, -1); c.store()
+
+    def open(self, p):
+        try: Gio.AppInfo.launch_default_for_uri(GLib.filename_to_uri(p), Gdk.Display.get_default().get_app_launch_context())
+        except GLib.Error: subprocess.Popen(["rustyfiles", "--select", p], start_new_session=True)
+
+    # ---- showing
+    def show(self):
+        self.scan(); self.entry.set_text(""); self.update()
+        d = Gdk.Display.get_default(); m = d.get_primary_monitor() or d.get_monitor(0); g = m.get_geometry()
+        self.win.move(g.x + (g.width - 620) // 2, g.y + g.height // 5)
+        self.win.show(); self.win.present_with_time(GdkX11.x11_get_server_time(self.win.get_window())); self.entry.grab_focus()
+
+    def hide(self): self.win.hide()
+
+    def focus_changed(self, *_):
+        if not self.win.is_active(): GLib.timeout_add(120, lambda: (self.win.get_visible() and not self.win.is_active() and self.hide()) and False)
+
+    def key(self, w, e):
+        if e.keyval == Gdk.KEY_Escape: self.hide(); return True
+        if e.keyval in (Gdk.KEY_Up, Gdk.KEY_Down) and self.items:
+            r = self.list.get_selected_row(); i = (r.get_index() if r else 0) + (1 if e.keyval == Gdk.KEY_Down else -1)
+            self.list.select_row(self.list.get_row_at_index(i % len(self.items))); return True
+        if e.keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter) and e.state & Gdk.ModifierType.CONTROL_MASK: self.go(True); return True
+        return False
+
+if __name__ == "__main__": sys.exit(Search().run(sys.argv))

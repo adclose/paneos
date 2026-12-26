@@ -1,0 +1,35 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""PaneOS hot corners: resting the pointer in a screen corner runs a command.
+Defaults in /etc/xdg/paneos/corners.conf; copy it to ~/.config/paneos/corners.conf to change them."""
+import os, configparser, subprocess
+import gi
+for n, v in (("Gdk", "3.0"), ("Gtk", "3.0"), ("Wnck", "3.0")): gi.require_version(n, v)
+from gi.repository import Gdk, Gtk, GLib, Wnck
+
+c = configparser.ConfigParser(interpolation=None)
+c.read(["/etc/xdg/paneos/corners.conf", os.path.join(GLib.get_user_config_dir(), "paneos", "corners.conf")])
+cmds = dict(c["corners"]) if c.has_section("corners") else {}
+Gtk.init([]); display = Gdk.Display.get_default(); pointer = display.get_default_seat().get_pointer()
+root = Gdk.get_default_root_window(); screen = Wnck.Screen.get_default()
+state = {"at": None, "ticks": 0}
+BUTTONS = Gdk.ModifierType.BUTTON1_MASK | Gdk.ModifierType.BUTTON2_MASK | Gdk.ModifierType.BUTTON3_MASK
+
+def corner():
+    _, x, y = pointer.get_position(); g = (display.get_monitor_at_point(x, y)).get_geometry()
+    left, right, top, bottom = x <= g.x + 1, x >= g.x + g.width - 2, y <= g.y + 1, y >= g.y + g.height - 2
+    return ("top" if top else "bottom") + "-" + ("left" if left else "right") if (left or right) and (top or bottom) else None
+
+def tick():
+    now = corner()
+    if now != state["at"]: state.update(at=now, ticks=0)
+    elif now:
+        state["ticks"] += 1
+        if state["ticks"] == 3:                                     # about a quarter of a second at rest
+            w = screen.get_active_window(); busy = root.get_device_position(pointer)[3] & BUTTONS
+            if cmds.get(now, "").strip() and not busy and not (w and w.is_fullscreen()):
+                if cmds[now].strip() == "desktop": screen.toggle_showing_desktop(not screen.get_showing_desktop())
+                else: subprocess.Popen(cmds[now], shell=True, start_new_session=True)
+    return True
+
+GLib.timeout_add(80, tick); Gtk.main()
