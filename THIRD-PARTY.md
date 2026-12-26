@@ -8,7 +8,7 @@ Everything else keeps its own license.
 ## Included in this repository
 | Part | Where | License | Source |
 |---|---|---|---|
-| RustyFiles 1.3.4, unmodified, built from tag v1.3.4 | `debs/` | MIT, plus its own dependencies' notices | https://github.com/gelenmedya/rustyfiles/tree/v1.3.4 |
+| RustyFiles 1.3.4, unmodified, built from tag v1.3.4 (the ARM build is made by `rustyfiles.sh`) | `debs/` | MIT, plus its own dependencies' notices | https://github.com/gelenmedya/rustyfiles/tree/v1.3.4 |
 | Fluent GTK theme, generated, unused parts removed | `themes/` | GPL-3.0 | https://github.com/vinceliuice/Fluent-gtk-theme commit 7a49a464 |
 | Fluent icon theme, generated | `icons/` | GPL-3.0 | https://github.com/vinceliuice/Fluent-icon-theme commit c8a244f5 |
 | Selawik font, compiled from its published sources | `overlay/usr/share/fonts/truetype/selawik/` | SIL OFL 1.1 | https://github.com/microsoft/Selawik commit 89362e84 |
@@ -30,7 +30,7 @@ Added on top of those:
 **Claude Code is not included.** It is proprietary software of Anthropic PBC, so the `claude` command downloads it from Anthropic the
 first time it is run, under [Anthropic's terms](https://code.claude.com/docs/en/legal-and-compliance).
 
-**Source code:** `packages-manifest.txt`, on each release, lists every package with its source name and version. Get any of them from
+**Source code:** The `packages-manifest` files on each release list every package with its source name and version. Get any of them from
 `https://launchpad.net/ubuntu/+source/<source>/<version>`, or with `apt-get source <package>` once `deb-src` is enabled.
 
 ## Names

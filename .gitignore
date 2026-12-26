@@ -3,6 +3,7 @@ work/
 *.iso
 *.iso.part*
 *.log
-packages-manifest.txt
+packages-manifest*.txt
 SHA256SUMS
 boot-test-*.jpg
+debs/*_arm64.deb

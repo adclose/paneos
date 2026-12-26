@@ -1,9 +1,10 @@
 A minimal Ubuntu 26.04 LTS system styled like Windows 11, with Mac-inspired search, window overview, hot corners and moving wallpapers. Includes RustyFiles 1.3.4 as the file explorer, the Brave browser and opencode; `claude` installs Claude Code on first use.
 
-**Download `paneos.iso`** and see the [README](https://github.com/adclose/paneos#try-it) for running it in a virtual machine or from USB.
+**Download `paneos.iso`** for Intel and AMD PCs, or **`paneos-arm64.iso`** for ARM, such as a virtual machine on an Apple silicon Mac. Then see the [README](https://github.com/adclose/paneos#try-it) for running it in a virtual machine or from USB.
 
 - Tested in an emulator only, not yet on real hardware. This ISO was built by GitHub from this repository.
+- The ARM version doesn't run on Raspberry Pi or Snapdragon laptops.
 - Turn Secure Boot off.
 - The installer erases the whole disk you choose.
 
-`SHA256SUMS` checks the download. `packages-manifest.txt` lists every included package with its source version; see [THIRD-PARTY.md](https://github.com/adclose/paneos/blob/main/THIRD-PARTY.md) for licenses and source code.
+`SHA256SUMS` checks the download. The `packages-manifest` files list every included package with its source version; see [THIRD-PARTY.md](https://github.com/adclose/paneos/blob/main/THIRD-PARTY.md) for licenses and source code.

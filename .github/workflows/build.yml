@@ -1,4 +1,4 @@
-# Builds the ISO on every push. To publish: Actions > Build ISO > Run workflow, and enter a version such as v1.2.
+# Builds both ISOs (Intel/AMD and ARM) on every push. To publish: Actions > Build ISO > Run workflow, and enter a version such as v1.2.
 name: Build ISO
 on:
   push:
@@ -14,31 +14,45 @@ permissions:
   contents: read
 jobs:
   build:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    name: ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {arch: amd64, os: ubuntu-24.04, tools: grub-pc-bin grub-efi-amd64-bin qemu-system-x86}
+          - {arch: arm64, os: ubuntu-24.04-arm, tools: grub-efi-arm64-bin qemu-system-arm qemu-efi-aarch64}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
       - name: Tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends mmdebstrap xorriso squashfs-tools mtools dosfstools grub-pc-bin grub-efi-amd64-bin grub-common gcc curl qemu-system-x86 imagemagick
+          sudo apt-get install -y --no-install-recommends mmdebstrap xorriso squashfs-tools mtools dosfstools grub-common gcc curl imagemagick ${{ matrix.tools }}
+      - uses: actions/cache@v6
+        if: matrix.arch == 'arm64'
+        with:
+          path: debs/rustyfiles_*_arm64.deb
+          key: rustyfiles-arm64-${{ hashFiles('rustyfiles.sh') }}
+      - name: RustyFiles for ARM
+        if: matrix.arch == 'arm64'
+        run: |
+          sudo apt-get install -y --no-install-recommends build-essential pkg-config libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev libfreetype-dev libfontconfig1-dev
+          ./rustyfiles.sh
       - name: Base system
         run: sudo ./base.sh
       - name: ISO
-        run: |
-          sudo ./image.sh
-          sha256sum paneos.iso | tee SHA256SUMS
+        run: sudo ./image.sh
       - name: Apps start
         run: sudo ./test/apps.sh
       - name: Boot test
         run: sudo --preserve-env=GITHUB_ACTIONS ./test/boot.sh
       - uses: actions/upload-artifact@v7
         with:
-          name: paneos
+          name: paneos-${{ matrix.arch }}
           path: |
-            paneos.iso
-            SHA256SUMS
-            packages-manifest.txt
+            paneos*.iso
+            packages-manifest*.txt
             boot-test-*.jpg
           retention-days: 7
           compression-level: 0
@@ -56,9 +70,12 @@ jobs:
           sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@v8
         with:
-          name: paneos
+          pattern: paneos-*
+          merge-multiple: true
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
-        run: gh release create "$VERSION" --target "$GITHUB_SHA" --title "PaneOS $VERSION" --notes-file RELEASE_NOTES.md paneos.iso SHA256SUMS packages-manifest.txt
+        run: |
+          sha256sum paneos.iso paneos-arm64.iso | tee SHA256SUMS
+          gh release create "$VERSION" --target "$GITHUB_SHA" --title "PaneOS $VERSION" --notes-file RELEASE_NOTES.md paneos.iso paneos-arm64.iso SHA256SUMS packages-manifest.txt packages-manifest-arm64.txt

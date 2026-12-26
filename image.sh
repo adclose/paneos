@@ -2,13 +2,18 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Stage 2: apply the PaneOS look, add rustyfiles, and pack a bootable BIOS+UEFI ISO (run as root)
 set -e; cd "$(dirname "$0")"; umask 022
+ARCH=$(dpkg --print-architecture)   # amd64 or arm64, as in base.sh
+[ $ARCH = amd64 ] && SUF= || SUF=-$ARCH
 OPENCODE=1.19.6
-OPENCODE_SHA512=e75e22d5c8fc64672040a5e0dc4a807b6615579203ec42b7bba2ee22ab123e1a559d60f05a38897a363384e5876d1318a5f6d56ede831da6ecf4151bc079fbce
-R=$PWD/work/root; DEB=${DEB:-$(ls debs/rustyfiles_*_amd64.deb | tail -1)}
+case $ARCH in
+amd64) OC=opencode-linux-x64-baseline OPENCODE_SHA512=e75e22d5c8fc64672040a5e0dc4a807b6615579203ec42b7bba2ee22ab123e1a559d60f05a38897a363384e5876d1318a5f6d56ede831da6ecf4151bc079fbce;;
+arm64) OC=opencode-linux-arm64 OPENCODE_SHA512=5a79597ba060c4a31e6ae9e25ab7e228d4aadad933e051b001db0131e37958fc2cc54455bba426d9e42ebf54af98960612634ac7255f5f79b5c28aef70ff9cf5;;
+esac
+R=$PWD/work/root; DEB=${DEB:-$(ls debs/rustyfiles_*_$ARCH.deb | tail -1)}
 if [ -z "$FAST" ]; then
 rm -rf work; mkdir -p work/iso/live work/iso/boot/grub; cp -a rootfs "$R"
 cp dpkg-excludes "$R/etc/dpkg/dpkg.cfg.d/90paneos"; rm -f "$R"/etc/dpkg/dpkg.cfg.d/99mmdebstrap
-cp sources.list "$R/etc/apt/sources.list"
+cp sources-$ARCH.list "$R/etc/apt/sources.list"
 cp -a themes/. "$R/usr/share/themes/"; cp -a icons/. "$R/usr/share/icons/"
 fi
 cp -rP --no-preserve=ownership overlay/. "$R/"; chmod 755 "$R"/usr/bin/paneos-* "$R"/usr/local/bin/*
@@ -17,9 +22,9 @@ mkdir -p "$R/usr/share/doc/paneos"; cp -r LICENSE THIRD-PARTY.md licenses "$R/us
 cp "$DEB" "$R/tmp/rf.deb"; chroot "$R" dpkg -i /tmp/rf.deb; rm "$R/tmp/rf.deb"
 # lets the moving wallpaper show through the desktop
 mkdir -p "$R/usr/lib/paneos"; gcc -shared -fPIC -O2 -o "$R/usr/lib/paneos/desktop-shim.so" src/desktop-shim.c -ldl
-# opencode (MIT): the build that runs on any 64-bit PC, checked against the published hash
+# opencode (MIT): on PCs the build that also runs on older processors, checked against the published hash
 if [ -z "$NO_APPS" ] && [ ! -x "$R/usr/local/bin/opencode" ]; then
-  curl -fsSL -o work/opencode.tgz "https://registry.npmjs.org/opencode-linux-x64-baseline/-/opencode-linux-x64-baseline-$OPENCODE.tgz"
+  curl -fsSL -o work/opencode.tgz "https://registry.npmjs.org/$OC/-/$OC-$OPENCODE.tgz"
   echo "$OPENCODE_SHA512  work/opencode.tgz" | sha512sum -c --quiet
   tar xzf work/opencode.tgz -C work package/bin/opencode; install -m755 work/package/bin/opencode "$R/usr/local/bin/opencode"; rm -rf work/package work/opencode.tgz
 fi
@@ -69,18 +74,19 @@ chroot "$R" systemctl -q set-default graphical.target
 ln -sf /lib/systemd/system/lightdm.service "$R/etc/systemd/system/display-manager.service"
 chroot "$R" fc-cache -f; chroot "$R" update-desktop-database -q || true
 if [ -z "$FAST" ]; then chroot "$R" update-initramfs -u -k all; fi
-chroot "$R" dpkg-query -W -f "\${binary:Package}\t\${Version}\t\${source:Package}\t\${source:Version}\n" > packages-manifest.txt
+chroot "$R" dpkg-query -W -f "\${binary:Package}\t\${Version}\t\${source:Package}\t\${source:Version}\n" > packages-manifest$SUF.txt
 rm -rf "$R"/var/lib/apt/lists/* "$R"/var/cache/apt/*.bin "$R"/var/log/*.log "$R"/tmp/*; : > "$R/etc/machine-id"
 cp -L "$R/boot/vmlinuz" work/iso/live/vmlinuz; cp -L "$R/boot/initrd.img" work/iso/live/initrd.img
 cat > work/iso/boot/grub/grub.cfg <<'X'
 set timeout=3
 set default=0
 insmod all_video
+insmod gzio
 menuentry "PaneOS" { linux /live/vmlinuz boot=live quiet loglevel=3 noeject $extra; initrd /live/initrd.img }
 menuentry "PaneOS (safe graphics)" { linux /live/vmlinuz boot=live nomodeset noeject; initrd /live/initrd.img }
 menuentry "PaneOS (load to RAM, then remove the USB stick)" { linux /live/vmlinuz boot=live toram quiet; initrd /live/initrd.img }
 X
 rm -f work/iso/live/filesystem.squashfs
 mksquashfs "$R" work/iso/live/filesystem.squashfs -comp ${COMP:-xz} -b 1M -noappend -quiet -no-progress -wildcards -e 'proc/*' 'sys/*' 'dev/*' 'run/*'
-grub-mkrescue -o "${OUT:-paneos.iso}" work/iso -- -volid PANEOS 2>&1 | tail -1
-ls -lh "${OUT:-paneos.iso}"
+grub-mkrescue -o "${OUT:-paneos$SUF.iso}" work/iso -- -volid PANEOS 2>&1 | tail -1
+ls -lh "${OUT:-paneos$SUF.iso}"

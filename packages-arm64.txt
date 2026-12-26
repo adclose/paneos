@@ -1,0 +1,2 @@
+# only on ARM
+grub-efi-arm64-bin

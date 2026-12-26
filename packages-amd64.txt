@@ -1,0 +1,2 @@
+# only on Intel and AMD PCs
+grub-pc-bin grub-efi-amd64-bin linux-firmware-intel-graphics firmware-sof-signed

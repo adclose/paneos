@@ -1,6 +1,6 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# PaneOS installer: erases ONE chosen disk and copies the live system to it (BIOS and UEFI).
+# PaneOS installer: erases ONE chosen disk and copies the live system to it (BIOS and UEFI on PCs, UEFI on ARM).
 # Unattended test use: PANEOS_DISK=/dev/vda PANEOS_NAME=.. PANEOS_USER=.. PANEOS_PASS=.. paneos-install --unattended
 set -Eeuo pipefail
 T="Install PaneOS"; SRC=/run/live/rootfs/filesystem.squashfs; M=/mnt/paneos-target; AUTO=${1:-}
@@ -44,8 +44,8 @@ work(){
   printf '%s:%s\n' "$USR" "$PASS" | chroot $M chpasswd
   rm -f $M/etc/machine-id; chroot $M systemd-machine-id-setup >/dev/null 2>&1
   echo "85"; echo "# Installing the boot loader"
-  chroot $M grub-install --target=i386-pc "$DISK" >&2
-  chroot $M grub-install --target=x86_64-efi --efi-directory=/boot/efi --removable --no-nvram >&2
+  if [ "$(uname -m)" = x86_64 ]; then EFI=x86_64-efi; chroot $M grub-install --target=i386-pc "$DISK" >&2; else EFI=arm64-efi; fi
+  chroot $M grub-install --target=$EFI --efi-directory=/boot/efi --removable --no-nvram >&2
   chroot $M update-grub >&2
   sync; umount -R $M; echo "100"
 }

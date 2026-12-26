@@ -4,12 +4,18 @@ A bare-bones Linux that looks like Windows 11, borrows the best of macOS, and us
 
 ![PaneOS desktop with the Start menu open](screenshot.png)
 
-**[Download the latest release](https://github.com/adclose/paneos/releases/latest)** (64-bit PCs)
+**[Download the latest release](https://github.com/adclose/paneos/releases/latest)** 
+
+| File | For |
+|---|---|
+| `paneos.iso` | PCs with an Intel or AMD processor |
+| `paneos-arm64.iso` | ARM: virtual machines on Apple silicon Macs (UTM, Parallels, VMware Fusion) and ARM computers that start from a standard UEFI USB stick. Not for Raspberry Pi or Snapdragon laptops, which need their own start-up files |
+
 
 Built on Ubuntu 26.04 LTS and XFCE, with no snaps. Comes with the Brave browser and two AI coding tools for the terminal: `opencode` and `claude`.
 
 ## Try it
-- **Virtual machine:** 64-bit Linux guest, 2 CPUs, 4 GB RAM, attach `paneos.iso`.
+- **Virtual machine:** 64-bit Linux guest, 2 CPUs, 4 GB RAM, attach the ISO. On an Apple silicon Mac use the ARM one, and choose "virtualize", not "emulate".
 - **USB stick:** write `paneos.iso` with Rufus (choose DD mode) or balenaEtcher. This erases the stick. Turn Secure Boot off, then boot from it.
 - **Install:** Start > Install PaneOS. **This erases the whole disk you choose.** There is no dual boot.
 
@@ -61,11 +67,13 @@ On Ubuntu 24.04 or later:
     sudo ./base.sh      # downloads the base system
     sudo ./image.sh     # builds paneos.iso
 
+On an ARM machine the same steps make `paneos-arm64.iso`: install `grub-efi-arm64-bin` instead of the two `grub-...` packages for PCs, and run `./rustyfiles.sh` first to build RustyFiles (needs Rust).
+
 Options go before `./image.sh`: `TZONE=Europe/London` changes the time zone (default America/Denver), `NO_BRAVE=1` leaves out Brave, `NO_APPS=1` leaves out Brave and opencode.
 
 | To change | Edit |
 |---|---|
-| Installed packages | `packages.txt` |
+| Installed packages | `packages.txt`, and `packages-amd64.txt` or `packages-arm64.txt` for one kind of processor |
 | Start menu, search, corners, installer | `overlay/usr/bin/` |
 | Taskbar style | `overlay/etc/skel/.config/gtk-3.0/gtk.css` |
 | RustyFiles defaults | `overlay/etc/skel/.config/rustyfiles/settings.toml` |
