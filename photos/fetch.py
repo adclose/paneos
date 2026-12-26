@@ -29,7 +29,7 @@ def crop(im, x, y):
         except ImageCms.PyCMSError: pass
     return ImageOps.fit(ImageOps.exif_transpose(im).convert("RGB"), (W, H), Image.LANCZOS, centering=(x, y))
 
-os.makedirs(OUT, exist_ok=True); L = list(rows()); info = {}
+os.makedirs(os.path.join(OUT, "thumbs"), exist_ok=True); L = list(rows()); info = {}
 for i in range(0, len(L), 25):
     q = urllib.parse.urlencode({"action": "query", "prop": "imageinfo", "iiprop": "url|sha1|size", "iiurlwidth": 3840, "format": "json", "formatversion": 2, "pageids": "|".join(r["id"] for r in L[i:i + 25])})
     info |= {str(p["pageid"]): p for p in json.loads(get("https://commons.wikimedia.org/w/api.php?" + q))["query"]["pages"]}
@@ -42,6 +42,7 @@ for r in L:
         small = ii["width"] > 3840 and ii["height"] * 3840 / ii["width"] >= H; b = get(ii["thumburl"] if small else ii["url"])
         if not small and hashlib.sha1(b).hexdigest() != r["sha1"]: sys.exit(f"{r['name']}: damaged download")
         crop(Image.open(io.BytesIO(b)), float(r["x"]), float(r["y"])).save(f + ".part", "JPEG", quality=87, optimize=True, progressive=True); os.rename(f + ".part", f); time.sleep(1)
+    Image.open(f).resize((472, 266), Image.LANCZOS).save(os.path.join(OUT, "thumbs", r["name"] + ".jpg"), "JPEG", quality=82)
     print(r["name"], os.path.getsize(f) // 1024, "KB", flush=True)
     credits.append({k: r[k] for k in ("name", "place", "region", "kind", "author", "license")} | {"license_url": LICENSES[r["license"]], "source": ii["descriptionurl"], "title": p["title"][5:]})
 json.dump(credits, open(os.path.join(OUT, "credits.json"), "w"), ensure_ascii=False, indent=1)

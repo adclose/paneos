@@ -1,47 +1,81 @@
 #!/usr/bin/python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""PaneOS wallpaper picker: moving scenes, your own video, or a still picture"""
-import importlib.machinery, importlib.util, subprocess, warnings
+"""PaneOS wallpaper picker: moving scenes, photos from around the world, your own video or picture"""
+import html, importlib.machinery, importlib.util, json, subprocess, warnings
 warnings.simplefilter("ignore", DeprecationWarning)
 import gi
 gi.require_version("Gtk", "3.0")
-from gi.repository import Gdk, GdkPixbuf, Gtk, Pango
+from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, Pango
 loader = importlib.machinery.SourceFileLoader("live", "/usr/bin/paneos-live"); live = importlib.util.module_from_spec(importlib.util.spec_from_loader("live", loader)); loader.exec_module(live)
 NAMES = [("peaks", "Above the clouds"), ("dunes", "Golden dunes"), ("ocean", "Ocean sunset"), ("aurora", "Aurora lake"), ("silk", "Silk")]
-CSS = b".card { padding: 5px; border-radius: 10px; border: 3px solid transparent; background: none; box-shadow: none; } .card:hover { background: rgba(0,0,0,.05); } .card.on { border-color: #0067c0; } .title { font-size: 20px; font-weight: bold; }"
+PHOTOS = "/usr/share/backgrounds/paneos/photos"; DATA = "/usr/share/paneos/photos"
+CSS = b".card { padding: 5px; border-radius: 10px; border: 3px solid transparent; background: none; box-shadow: none; } .card:hover { background: rgba(0,0,0,.05); } .card.on { border-color: #0067c0; } .title { font-size: 20px; font-weight: bold; } .region { font-weight: bold; }"
+
+def photos():
+    try: return json.load(open(f"{DATA}/credits.json", encoding="utf-8"))
+    except (OSError, ValueError): return []
+
+def monitors(): s = Gdk.Screen.get_default(); return [s.get_monitor_plug_name(i) or str(i) for i in range(s.get_n_monitors())]
+
+def prop(m, p): return ["xfconf-query", "-c", "xfce4-desktop", "-p", f"/backdrop/screen0/monitor{m}/workspace0/{p}"]
 
 class Picker(Gtk.Window):
     def __init__(self):
-        super().__init__(title="Wallpaper", icon_name="preferences-desktop-wallpaper"); self.set_default_size(800, 500); self.set_position(Gtk.WindowPosition.CENTER)
+        super().__init__(title="Wallpaper", icon_name="preferences-desktop-wallpaper"); self.set_default_size(840, 600); self.set_position(Gtk.WindowPosition.CENTER)
         p = Gtk.CssProvider(); p.load_from_data(CSS); Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), p, 900)
-        b = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, border_width=20); self.add(b)
-        t = Gtk.Label(label="Moving wallpapers", xalign=0); t.get_style_context().add_class("title"); b.pack_start(t, False, False, 0)
-        g = Gtk.FlowBox(valign=Gtk.Align.START, selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=3, min_children_per_line=3, homogeneous=True, column_spacing=6, row_spacing=6); b.pack_start(g, True, True, 0); self.cards = {}
-        for key, name in NAMES:
-            pic = live.poster(key)
-            if not pic: continue
-            c = Gtk.Button(); c.get_style_context().add_class("card"); v = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-            v.pack_start(Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(pic, 236, 133, True)), False, False, 0); v.pack_start(Gtk.Label(label=name), False, False, 0); c.add(v)
-            c.connect("clicked", lambda _, k=key: self.choose(k)); g.add(c); self.cards[key] = c
+        b = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, border_width=20); self.add(b); self.cards = {}; self.photos = {f"{PHOTOS}/{x['name']}.jpg": x for x in photos()}
+        h = Gtk.Box(spacing=8); b.pack_start(h, False, False, 0); t = Gtk.Label(label="Wallpaper", xalign=0); t.get_style_context().add_class("title"); h.pack_start(t, False, False, 0)
+        self.stack = Gtk.Stack(); w = Gtk.StackSwitcher(stack=self.stack); h.pack_end(w, False, False, 0); b.pack_start(self.stack, True, True, 0)
+        self.page("moving", "Moving", [("", [(k, n, live.poster(k)) for k, n in NAMES if live.poster(k)])])
+        for kind, title in (("landscape", "Landscapes"), ("city", "Cities")):
+            groups = {}
+            for f, x in self.photos.items():
+                if x["kind"] == kind: groups.setdefault(x["region"], []).append((f, x["place"], f"{DATA}/thumbs/{x['name']}.jpg"))
+            if groups: self.page(kind, title, groups.items())
         r = Gtk.Box(spacing=8); b.pack_start(r, False, False, 0)
-        for text, fn in (("Use my own video…", self.own), ("Use a still picture…", self.still)):
+        for text, fn in (("Use my own video…", self.own), ("Use my own picture…", self.picture)):
             x = Gtk.Button(label=text); x.connect("clicked", fn); r.pack_start(x, False, False, 0)
         k = Gtk.CheckButton(label="Keep moving on battery", active=live.settings()["battery"]); k.connect("toggled", lambda w: live.save(battery=w.get_active())); r.pack_end(k, False, False, 0)
         self.note = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.MIDDLE); b.pack_start(self.note, False, False, 0)
-        self.mark(); self.connect("destroy", Gtk.main_quit); self.show_all()
+        self.connect("destroy", Gtk.main_quit); self.show_all(); now = self.mark()
+        if now in self.photos: self.stack.set_visible_child_name(self.photos[now]["kind"])
+
+    def page(self, name, title, groups):
+        v = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6); s = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER); s.add(v); self.stack.add_titled(s, name, title)
+        for region, items in groups:
+            if region: l = Gtk.Label(label=region, xalign=0, margin_top=8, margin_start=8); l.get_style_context().add_class("region"); v.pack_start(l, False, False, 0)
+            g = Gtk.FlowBox(valign=Gtk.Align.START, selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=3, min_children_per_line=3, homogeneous=True, column_spacing=6, row_spacing=6); v.pack_start(g, False, False, 0)
+            for key, label, pic in items:
+                c = Gtk.Button(); c.get_style_context().add_class("card"); q = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+                q.pack_start(Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(pic, 236, 133, True)), False, False, 0); q.pack_start(Gtk.Label(label=label, ellipsize=Pango.EllipsizeMode.END), False, False, 0); c.add(q)
+                if key in self.photos: x = self.photos[key]; c.set_tooltip_text(f"Photo: {x['author']}, {x['license']}")
+                c.connect("clicked", lambda _, k=key: self.photo(k) if k.startswith("/") else self.choose(k)); g.add(c); self.cards[key] = c
 
     def mark(self):
-        s = live.settings()["scene"]
-        for k, c in self.cards.items(): (c.get_style_context().add_class if k == s else c.get_style_context().remove_class)("on")
-        self.note.set_text(f"Playing {s}" if s.startswith("/") else "Pauses by itself when a window covers the screen." if s else "Showing a still picture.")
+        now = live.settings()["scene"]; moving = bool(now)
+        if not moving: now = next((o for m in monitors() if (o := subprocess.run(prop(m, "last-image"), capture_output=True, text=True).stdout.strip())), "")
+        for k, c in self.cards.items(): (c.get_style_context().add_class if k == now else c.get_style_context().remove_class)("on")
+        if now in self.photos:
+            x = {k: html.escape(v) for k, v in self.photos[now].items()}
+            self.note.set_markup(f"{x['place']}. <a href=\"{x['source']}\">Photo</a> by {x['author']}, <a href=\"{x['license_url']}\">{x['license']}</a>, cropped.")
+        else: self.note.set_text(f"Playing {now}" if moving and now.startswith("/") else "Pauses by itself when a window covers the screen." if moving else f"Showing {now}" if now else "")
+        return now
 
     def choose(self, scene): live.save(scene=scene); subprocess.Popen(["paneos-live", "--reload"], start_new_session=True); self.mark()
 
-    def own(self, _):
-        d = Gtk.FileChooserNative(title="Choose a video", transient_for=self, action=Gtk.FileChooserAction.OPEN); f = Gtk.FileFilter(); f.set_name("Videos"); f.add_mime_type("video/*"); d.add_filter(f)
-        if d.run() == Gtk.ResponseType.ACCEPT: self.choose(d.get_filename())
-        d.destroy(); self.mark()
+    def photo(self, path):
+        live.save(scene="")
+        for m in monitors():
+            for p, t, v in (("last-image", "string", path), ("image-style", "int", "5")): subprocess.run(prop(m, p) + ["-n", "-t", t, "-s", v])
+        subprocess.Popen(["paneos-live", "--reload"], start_new_session=True); self.mark()
 
-    def still(self, _): subprocess.Popen(["xfdesktop-settings"], start_new_session=True)
+    def file(self, title, name, mime, use):
+        d = Gtk.FileChooserNative(title=title, transient_for=self, action=Gtk.FileChooserAction.OPEN); f = Gtk.FileFilter(); f.set_name(name); f.add_mime_type(mime); d.add_filter(f)
+        if mime == "image/*" and (p := GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_PICTURES)): d.set_current_folder(p)
+        if d.run() == Gtk.ResponseType.ACCEPT: use(d.get_filename())
+        d.destroy()
 
-Picker(); Gtk.main()
+    def own(self, _): self.file("Choose a video", "Videos", "video/*", self.choose)
+    def picture(self, _): self.file("Choose a picture", "Pictures", "image/*", self.photo)
+
+if __name__ == "__main__": Picker(); Gtk.main()

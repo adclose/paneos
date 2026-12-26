@@ -1,4 +1,4 @@
-# Builds both ISOs (Intel/AMD and ARM) on every push. To publish: Actions > Build ISO > Run workflow, and enter a version such as v1.2.
+# Builds both ISOs (Intel/AMD and ARM) on every push. To publish: Actions > Build ISO > Run workflow, and enter a version such as v1.3.
 name: Build ISO
 on:
   push:
@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Release version to publish, such as v1.2 (empty: build only)'
+        description: 'Release version to publish, such as v1.3 (empty: build only)'
         required: false
         default: ''
 permissions:
@@ -28,7 +28,7 @@ jobs:
       - name: Tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends mmdebstrap xorriso squashfs-tools mtools dosfstools grub-common gcc curl imagemagick ${{ matrix.tools }}
+          sudo apt-get install -y --no-install-recommends mmdebstrap xorriso squashfs-tools mtools dosfstools grub-common gcc curl imagemagick python3-pil ${{ matrix.tools }}
       - uses: actions/cache/restore@v6
         id: rf
         if: matrix.arch == 'arm64'
@@ -47,8 +47,18 @@ jobs:
           key: rustyfiles-arm64-${{ hashFiles('rustyfiles.sh') }}
       - name: Base system
         run: sudo ./base.sh
+      - uses: actions/cache/restore@v6
+        with:
+          path: photos/out
+          key: photos-${{ hashFiles('photos/photos.tsv', 'photos/fetch.py') }}
       - name: ISO
         run: sudo ./image.sh
+      - uses: actions/cache/save@v6
+        if: matrix.arch == 'amd64'
+        continue-on-error: true
+        with:
+          path: photos/out
+          key: photos-${{ hashFiles('photos/photos.tsv', 'photos/fetch.py') }}
       - name: Apps start
         run: sudo ./test/apps.sh
       - name: Boot test

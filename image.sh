@@ -20,6 +20,14 @@ cp -rP --no-preserve=ownership overlay/. "$R/"; chmod 755 "$R"/usr/bin/paneos-* 
 mkdir -p "$R/usr/share/doc/paneos"; cp -r LICENSE THIRD-PARTY.md licenses "$R/usr/share/doc/paneos/"
 # rustyfiles package
 cp "$DEB" "$R/tmp/rf.deb"; chroot "$R" dpkg -i /tmp/rf.deb; rm "$R/tmp/rf.deb"
+# the blue RustyFiles icon in the icon themes comes before the package's own
+for t in Fluent Fluent-light Fluent-dark; do chroot "$R" gtk-update-icon-cache -qf /usr/share/icons/$t; done
+# photo wallpapers from Wikimedia Commons (NO_PHOTOS=1 leaves them out)
+if [ -z "$NO_PHOTOS" ]; then
+  /usr/bin/python3 photos/fetch.py; B=$R/usr/share/backgrounds/paneos/photos; mkdir -p "$B" "$R/usr/share/paneos/photos/thumbs"
+  while IFS=$'\t' read -r id n _; do case $id in \#*|'') ;; *) install -m644 "photos/out/$n.jpg" "$B/"; install -m644 "photos/out/thumbs/$n.jpg" "$R/usr/share/paneos/photos/thumbs/";; esac; done < photos/photos.tsv
+  install -m644 photos/out/credits.json "$R/usr/share/paneos/photos/"; install -m644 photos/out/CREDITS.md "$R/usr/share/doc/paneos/PHOTOS.md"
+fi
 # lets the moving wallpaper show through the desktop
 mkdir -p "$R/usr/lib/paneos"; gcc -shared -fPIC -O2 -o "$R/usr/lib/paneos/desktop-shim.so" src/desktop-shim.c -ldl
 # opencode (MIT): on PCs the build that also runs on older processors, checked against the published hash
@@ -47,7 +55,7 @@ nm org.gnome.DejaDup Backup; nm mpv "Media Player"; nm brave-browser Brave; nm x
 # identity
 cat > "$R/etc/os-release" <<X
 NAME="PaneOS"
-PRETTY_NAME="PaneOS 1.2 (based on Ubuntu 26.04 LTS)"
+PRETTY_NAME="PaneOS 1.3 (based on Ubuntu 26.04 LTS)"
 VERSION_ID="26.04"
 VERSION_CODENAME=resolute
 UBUNTU_CODENAME=resolute
