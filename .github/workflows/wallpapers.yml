@@ -1,0 +1,33 @@
+# Renders the moving wallpapers in parts. Start it by hand after changing wallpapers/scenes.c, then put the videos it makes into overlay/.
+name: Render wallpapers
+on:
+  workflow_dispatch:
+  push:
+    branches: [wallpapers]
+permissions:
+  contents: read
+jobs:
+  part:
+    strategy:
+      matrix:
+        scene: [peaks, dunes, ocean, aurora, silk]
+        n: [0, 1, 2, 3, 4, 5]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg gcc libc6-dev
+      - run: wallpapers/render.sh part ${{ matrix.scene }} ${{ matrix.n }} 6
+      - uses: actions/upload-artifact@v7
+        with: {name: 'part-${{ matrix.scene }}-${{ matrix.n }}', path: wallpapers/parts, retention-days: 1, compression-level: 0}
+  join:
+    needs: part
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - uses: actions/download-artifact@v8
+        with: {pattern: part-*, merge-multiple: true, path: wallpapers/parts}
+      - run: for s in peaks dunes ocean aurora silk; do wallpapers/render.sh join $s; done
+      - uses: actions/upload-artifact@v7
+        with: {name: wallpapers, path: overlay/usr/share/backgrounds/paneos/live, retention-days: 7, compression-level: 0}

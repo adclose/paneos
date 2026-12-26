@@ -7,3 +7,4 @@ packages-manifest*.txt
 SHA256SUMS
 boot-test-*.jpg
 debs/*_arm64.deb
+wallpapers/parts/

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // PaneOS moving wallpapers: five original, seamlessly looping scenes, computed from scratch.
 // gcc -O3 -march=native -ffast-math -fopenmp scenes.c -o scenes -lm
-// ./scenes <dunes|peaks|aurora|ocean|silk> <width> <height> <frames> [only-frame]   -> raw rgb24 on stdout
+// ./scenes <dunes|peaks|aurora|ocean|silk> <width> <height> <frames> [from] [to]   -> raw rgb24 on stdout (frames from..to-1; all by default)
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -57,7 +57,7 @@ static float shadow(const map *m, float u, float v, float P, v3 sun, float soft,
     return sat(s) * sat(s) * (3 - 2 * sat(s)); }
 static v3 mapnormal(const map *m, int i, int j, float P) { float e = P / m->n; return norm(V(m->h[AT(*m, i - 1, j)] - m->h[AT(*m, i + 1, j)], 2 * e, m->h[AT(*m, i, j - 1)] - m->h[AT(*m, i, j + 1)])); }
 
-static int W, H, F; static float *img; // linear rgb
+static int W, H, F, from, to; static float *img; // linear rgb
 static uint8_t *out; static float expo = 1, satu = 1.12f;
 static inline float tone(float x) { x = fmaxf(x, 0); x = x * (2.51f * x + .03f) / (x * (2.43f * x + .59f) + .14f); return powf(sat(x), 1 / 2.2f); }
 static void put(int f) {
@@ -109,7 +109,7 @@ static float skycloud(v3 d, float t, float sc_, float lift) { float k = sc_ / (d
 // ---- 1. dunes
 static v3 dsun; static v3 dunesky(v3 d, float t) { float y = sat(d.y * 2.2f); v3 c = mix3(V(1.15f, .60f, .33f), V(.20f, .34f, .62f), powf(y, .55f)); float s = sat(dot(d, dsun)); c = add(c, mul(V(1.f, .50f, .20f), .55f * powf(s, 6) + 1.2f * powf(s, 90))); if (s > .99965f) c = add(c, mul(V(6, 4, 2.4f), sstep(.99965f, .9998f, s)));
     float k = sstep(.50f, .82f, skycloud(d, t, .10f, .10f)) * sstep(.02f, .12f, d.y) * .55f; return mix3(c, add(mul(V(1.25f, .72f, .50f), .85f), mul(V(1, .5f, .25f), powf(s, 8))), k); }
-static void dunes(int only) {
+static void dunes(void) {
     int n = 4096; land L = {.P = 6, .cam = 1.12f, .hor = .40f, .fov = .50f, .haze = .085f, .sun = norm(V(-.34f, .155f, .92f))}; dsun = L.sun; expo = .50f; satu = 1.2f; map m = L.lev[0] = newmap(n);
     #pragma omp parallel for schedule(dynamic, 16)
     for (int j = 0; j < n; j++) for (int i = 0; i < n; i++) { float x = 6.f * i / n, y = 6.f * j / n;
@@ -124,12 +124,12 @@ static void dunes(int only) {
         float s = shadow(&m, i / (float)n, j / (float)n, 6, L.sun, 26, .9f), l = sat(dot(N, L.sun)); float g = .94f + .06f * fbm(x * 40, y * 40, 240, 2, 81);
         v3 alb = mul(mix3(V(.80f, .44f, .22f), V(.90f, .56f, .31f), sat(m.h[k] * 1.6f)), g);
         v3 li = add(mul(V(3.6f, 2.25f, 1.25f), l * s), add(mul(V(.20f, .25f, .42f), .5f + .5f * N.y), mul(V(.42f, .20f, .10f), .5f - .5f * N.x * .8f))); m.c[k] = mul(had(alb, li), .80f); }
-    pyramid(L.lev); for (int f = 0; f < F; f++) if (only < 0 || f == only) { fly(&L, dunesky, V(.86f, .53f, .38f), V(1.30f, .76f, .42f), (float)f / F); put(f); }
+    pyramid(L.lev); for (int f = 0; f < F; f++) if (f >= from && f < to) { fly(&L, dunesky, V(.86f, .53f, .38f), V(1.30f, .76f, .42f), (float)f / F); put(f); }
 }
 // ---- 2. peaks above a sea of clouds
 static v3 psun; static v3 peaksky(v3 d, float t) { float y = sat(d.y * 1.9f); v3 c = mix3(V(1.05f, .62f, .52f), V(.13f, .25f, .56f), powf(y, .50f)); c = mix3(c, V(.72f, .46f, .62f), .55f * expf(-powf((y - .14f) / .12f, 2))); float s = sat(dot(d, psun)); c = add(c, mul(V(1.f, .52f, .26f), .50f * powf(s, 5) + .9f * powf(s, 60)));
     float k = sstep(.52f, .9f, skycloud(d, t, .13f, .08f)) * sstep(.03f, .16f, d.y) * .6f; return mix3(c, add(V(.95f, .62f, .62f), mul(V(.9f, .4f, .2f), powf(s, 6))), k); }
-static void peaks(int only) {
+static void peaks(void) {
     int n = 4096; land L = {.P = 6, .cam = .74f, .hor = .36f, .fov = .50f, .haze = .070f, .clouds = 1, .sun = norm(V(.86f, .30f, -.20f))}; psun = L.sun; expo = .64f; satu = 1.15f; map m = L.lev[0] = newmap(n), c = L.cl[0] = newmap(n);
     #pragma omp parallel for schedule(dynamic, 16)
     for (int j = 0; j < n; j++) for (int i = 0; i < n; i++) { float x = 6.f * i / n, y = 6.f * j / n;
@@ -144,7 +144,7 @@ static void peaks(int only) {
         m.c[k] = mul(had(alb, add(mul(V(3.5f, 1.95f, 1.25f), l * s), add(mul(V(.30f, .36f, .62f), .55f + .45f * N.y), mul(V(.30f, .18f, .20f), .5f - .5f * N.y)))), .74f);
         k = AT(c, i, j); N = mapnormal(&c, i, j, 6); N = norm(V(N.x * .8f, N.y, N.z * .8f)); s = .35f + .65f * shadow(&c, u, v, 6, L.sun, 5, .7f); l = sat(dot(N, L.sun) * .72f + .28f); float d = sat((c.h[k] - .20f) * 6);
         c.c[k] = add(mul(V(2.05f, 1.18f, .88f), l * s * .78f), mul(mix3(V(.24f, .25f, .44f), V(.40f, .39f, .58f), d), .85f)); }
-    pyramid(L.lev); pyramid(L.cl); for (int f = 0; f < F; f++) if (only < 0 || f == only) { fly(&L, peaksky, V(.80f, .56f, .60f), V(1.25f, .74f, .52f), (float)f / F); put(f); }
+    pyramid(L.lev); pyramid(L.cl); for (int f = 0; f < F; f++) if (f >= from && f < to) { fly(&L, peaksky, V(.80f, .56f, .60f), V(1.25f, .74f, .52f), (float)f / F); put(f); }
 }
 // ---- 3. aurora over a lake
 #define AN 1024
@@ -159,11 +159,11 @@ static v3 night(v3 d, float t, float blur) { // sky with stars and curtains of l
         v3 q = mix3(mix3(V(.05f, 1.15f, .46f), V(.05f, .80f, .95f), sstep(.12f, .45f, h)), V(.62f, .16f, .95f), sstep(.36f, .9f, h)); g = add(g, mul(q, e)); }
     return add(c, mul(g, .127f * sstep(.0f, .13f, d.y) * (1 - .45f * sstep(.35f, .8f, d.y)))); }
 static float *ridgeh[3];
-static void aurora(int only) {
+static void aurora(void) {
     expo = .80f; satu = 1.1f;
     int rw = W * 2; for (int r = 0; r < 3; r++) { ridgeh[r] = malloc(rw * 4); for (int i = 0; i < rw; i++) { float x = (float)i / rw * (5 + 3 * r); ridgeh[r][i] = (r == 0 ? .135f : r == 1 ? .062f : .024f) * (.30f + 1.15f * (.65f * ridge(x * 1.4f + 3 * r, 7.3f * r + .4f, 64, 7, 300 + 20 * r) + .35f * (.5f + gn(x * .6f, 3.3f * r + .2f, 64, 64, 330 + r)))) * (r == 0 ? .50f + .85f * expf(-powf((float)i / rw - .70f, 2) * 22) + .30f * expf(-powf((float)i / rw - .16f, 2) * 60) : 1) + (r == 2 ? .006f * h01(i / 3, 1, 9) * (.5f + h01(i, 2, 9)) : 0); } }
     int sw = W / 2, sH = H / 2; v3 *skyb = malloc(sizeof(v3) * sw * sH); float horizon = .660f, fov = .60f, asp = (float)W / H;
-    for (int f = 0; f < F; f++) if (only < 0 || f == only) { float t = (float)f / F, ca = cosf(TAU * t), sa = sinf(TAU * t);
+    for (int f = 0; f < F; f++) if (f >= from && f < to) { float t = (float)f / F, ca = cosf(TAU * t), sa = sinf(TAU * t);
         #pragma omp parallel for
         for (int j = 0; j < AN; j++) for (int i = 0; i < AN; i++) { float x = 4.f * i / AN, y = 4.f * j / AN;
             float wx = x + .55f * gn(x + .30f * ca, y + .30f * sa, 4, 4, 401) + .16f * gn(x * 3 + .5f * sa, y * 3 + .5f * ca, 12, 12, 402), wy = y + .55f * gn(x + .30f * sa, y - .30f * ca, 4, 4, 403);
@@ -193,12 +193,12 @@ typedef struct { float sx, sz, vr; } slope;
 static slope *ol[9]; static v3 osun;
 static v3 osky(v3 d, float t) { float y = sat(d.y * 1.7f); v3 c = mix3(V(1.25f, .46f, .18f), V(.07f, .12f, .36f), powf(y, .46f)); c = mix3(c, V(.78f, .30f, .42f), .60f * expf(-powf((y - .17f) / .13f, 2))); float s = sat(dot(d, osun)); c = add(c, mul(V(1.2f, .52f, .18f), .60f * powf(s, 7) + 1.1f * powf(s, 90)));
     float n = skycloud(d, t, .085f, .055f), k = sstep(.44f, .80f, n) * sstep(.012f, .09f, d.y); v3 cc = mix3(V(1.45f, .60f, .34f), V(.38f, .20f, .36f), sat(sstep(.55f, 1.f, n) * .9f + y * .5f - .2f)); cc = add(cc, mul(V(1.6f, .8f, .3f), powf(s, 14) * .8f)); return mix3(c, cc, k * .85f); }
-static void ocean(int only) {
+static void ocean(void) {
     expo = .62f; satu = 1.22f;
-    static struct { int kx, kz, w; float a, ph; } wv[NW]; float P = 14; for (int i = 0; i < NW; i++) { float k = 2.2f * powf(48.f, (float)i / NW), th = (h01(i, 1, 41) - .5f) * 2.3f + 1.75f; wv[i].kx = lrintf(k * cosf(th)); wv[i].kz = lrintf(-k * sinf(th)); if (!wv[i].kx && !wv[i].kz) wv[i].kx = 1; float kk = sqrtf(wv[i].kx * wv[i].kx + wv[i].kz * wv[i].kz); wv[i].w = lrintf(sqrtf(9.8f * kk * TAU / P) * (F / 30.f) * .50f / TAU); if (wv[i].w < 1) wv[i].w = 1; wv[i].a = .036f * powf(kk, -.06f) * (.6f + .8f * h01(i, 2, 41)); wv[i].ph = TAU * h01(i, 3, 41); }
+    static struct { int kx, kz, w; float a, ph; } wv[NW]; float P = 14; for (int i = 0; i < NW; i++) { float k = 2.2f * powf(48.f, (float)i / NW), th = (h01(i, 1, 41) - .5f) * 2.3f + 1.75f; wv[i].kx = lrintf(k * cosf(th)); wv[i].kz = lrintf(-k * sinf(th)); if (!wv[i].kx && !wv[i].kz) wv[i].kx = 1; float kk = sqrtf(wv[i].kx * wv[i].kx + wv[i].kz * wv[i].kz); wv[i].w = lrintf(sqrtf(9.8f * kk * TAU / P) * (F / 30.f) * .13f / TAU); if (wv[i].w < 1) wv[i].w = 1; wv[i].a = .036f * powf(kk, -.06f) * (.6f + .8f * h01(i, 2, 41)); wv[i].ph = TAU * h01(i, 3, 41); }
     for (int l = 0; l < 9; l++) ol[l] = malloc(sizeof(slope) * (ON >> l) * (ON >> l)); static float sn[4096]; for (int i = 0; i < 4096; i++) sn[i] = sinf(TAU * i / 4096);
     float hor = .455f, fov = .52f, asp = (float)W / H, cam = 1.25f;
-    for (int f = 0; f < F; f++) if (only < 0 || f == only) { float t = (float)f / F;
+    for (int f = 0; f < F; f++) if (f >= from && f < to) { float t = (float)f / F;
         #pragma omp parallel for schedule(dynamic, 8)
         for (int j = 0; j < ON; j++) for (int i = 0; i < ON; i++) { float sx = 0, sz = 0; for (int w = 0; w < NW; w++) { int p = (wv[w].kx * i + wv[w].kz * j) * (4096 / ON) + (int)((wv[w].ph / TAU - t * wv[w].w) * 4096); float s = sn[p & 4095], c = wv[w].a * (s + .32f * sn[(2 * p + 700) & 4095]) , q = 1 / sqrtf(wv[w].kx * wv[w].kx + wv[w].kz * wv[w].kz); sx += c * wv[w].kx * q; sz += c * wv[w].kz * q; } ol[0][j * ON + i] = (slope){sx, sz, 0}; }
         for (int l = 1; l < 9; l++) { int n = ON >> l; for (int j = 0; j < n; j++) for (int i = 0; i < n; i++) { slope r = {0, 0, 0}; float q2 = 0; for (int q = 0; q < 4; q++) { slope s = ol[l - 1][(2 * j + (q >> 1)) * 2 * n + 2 * i + (q & 1)]; r.sx += s.sx / 4; r.sz += s.sz / 4; q2 += (s.vr + s.sx * s.sx + s.sz * s.sz) / 4; } r.vr = fmaxf(q2 - r.sx * r.sx - r.sz * r.sz, 0); ol[l][j * n + i] = r; } }
@@ -218,9 +218,9 @@ static void ocean(int only) {
         put(f); }
 }
 // ---- 5. silk: folds of light
-static void silk(int only) {
+static void silk(void) {
     v3 pal[6] = {{.010f, .030f, .16f}, {.020f, .13f, .62f}, {.05f, .42f, 1.05f}, {.30f, .20f, .95f}, {.95f, .25f, .62f}, {1.35f, .62f, .32f}}; float asp = (float)W / H;
-    for (int f = 0; f < F; f++) if (only < 0 || f == only) { float a = TAU * f / F;
+    for (int f = 0; f < F; f++) if (f >= from && f < to) { float a = TAU * f / F;
         #pragma omp parallel for schedule(dynamic, 16)
         for (int x = 0; x < W; x++) { float u = (x + .5f) / W * asp; struct { float cy, wd, tw, ph, k0; } P[7]; // what depends only on the column
             for (int l = 0; l < 7; l++) { float q = l / 6.f, p = l * 1.31f; P[l].cy = .14f + .74f * q + .150f * sinf(u * 1.55f + p + a) + .075f * sinf(u * 3.1f - p * 1.7f - a) + .028f * sinf(u * 5.9f + p * 2.3f + 2 * a);
@@ -233,10 +233,10 @@ static void silk(int only) {
         put(f); }
 }
 int main(int ac, char **av) {
-    if (ac < 5) return 2; W = atoi(av[2]); H = atoi(av[3]); F = atoi(av[4]); int only = ac > 5 ? atoi(av[5]) : -1; img = malloc((size_t)W * H * 12); out = malloc((size_t)W * H * 3);
+    if (ac < 5) return 2; W = atoi(av[2]); H = atoi(av[3]); F = atoi(av[4]); from = ac > 5 ? atoi(av[5]) : 0; to = ac > 6 ? atoi(av[6]) : ac > 5 ? from + 1 : F; img = malloc((size_t)W * H * 12); out = malloc((size_t)W * H * 3);
     skymap = newmap(1024);
     #pragma omp parallel for
     for (int j = 0; j < 1024; j++) for (int i = 0; i < 1024; i++) { float x = i / 128.f, y = j / 128.f, wx = x + .5f * fbm(x, y, 8, 3, 901), wy = y + .5f * fbm(x, y, 8, 3, 911); float a = .5f, q = 0, X = wx * .5f, Y = wy * 2; int px = 4, py = 16; for (int o = 0; o < 6; o++) { q += a * gn(X, Y, px, py, 921 + o); X *= 2; Y *= 2; px *= 2; py *= 2; a *= .5f; } skymap.h[AT(skymap, i, j)] = .5f + .95f * q; }
     osun = norm(V(.10f, .075f, 1)); char *s = av[1];
-    if (!strcmp(s, "dunes")) dunes(only); else if (!strcmp(s, "peaks")) peaks(only); else if (!strcmp(s, "aurora")) aurora(only); else if (!strcmp(s, "ocean")) ocean(only); else if (!strcmp(s, "silk")) silk(only); else return 2;
+    if (!strcmp(s, "dunes")) dunes(); else if (!strcmp(s, "peaks")) peaks(); else if (!strcmp(s, "aurora")) aurora(); else if (!strcmp(s, "ocean")) ocean(); else if (!strcmp(s, "silk")) silk(); else return 2;
 }
