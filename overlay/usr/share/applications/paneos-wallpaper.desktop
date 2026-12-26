@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Wallpaper
+Comment=Moving wallpapers, your own video, or a picture
+Exec=paneos-wallpaper
+Icon=preferences-desktop-wallpaper
+Categories=Settings;
+Keywords=background;live;moving;desktop;video;

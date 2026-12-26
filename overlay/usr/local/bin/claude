@@ -1,0 +1,13 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Claude Code may not be redistributed, so PaneOS ships this starter: the first run fetches it from Anthropic, later runs start it.
+C="$HOME/.local/bin/claude"
+if [ ! -x "$C" ]; then
+  [ -t 0 ] || { echo "Claude Code isn't installed yet. Run 'claude' in a terminal once to install it." >&2; exit 127; }
+  echo "Claude Code isn't installed yet. This downloads it from Anthropic (https://claude.ai/install.sh)."
+  echo "Use is subject to Anthropic's terms: https://code.claude.com/docs/en/legal-and-compliance"
+  read -rp "Install it now? [Y/n] " a; case ${a:-y} in [Yy]*) ;; *) exit 1;; esac
+  T=$(mktemp) && curl -fsSL https://claude.ai/install.sh -o "$T" && bash "$T"; r=$?; rm -f "$T"
+  [ $r = 0 ] && [ -x "$C" ] || { echo "The install didn't finish. Check your internet connection and run 'claude' again." >&2; exit 1; }
+fi
+exec "$C" "$@"

@@ -1,0 +1,152 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""PaneOS moving wallpaper: plays a silent looping video under the desktop icons.
+Pauses when a window covers the screen and, unless told otherwise, on battery. `paneos-live --reload` applies new settings."""
+import json, os, signal, socket, subprocess, sys, tempfile, warnings
+warnings.simplefilter("ignore", DeprecationWarning)
+import gi
+for n, v in (("Gtk", "3.0"), ("Gdk", "3.0"), ("GdkX11", "3.0"), ("Wnck", "3.0")): gi.require_version(n, v)
+from gi.repository import Gdk, GdkPixbuf, GdkX11, Gio, GLib, Gtk, Wnck
+
+SCENES = "/usr/share/backgrounds/paneos/live"
+CONF = os.path.join(GLib.get_user_config_dir(), "paneos", "live.json")
+
+def settings():
+    s = {"scene": "peaks", "battery": False}
+    try: s.update(json.load(open(CONF)))
+    except (OSError, ValueError): pass
+    return s
+
+def save(**kw):
+    s = settings(); s.update(kw); os.makedirs(os.path.dirname(CONF), exist_ok=True)
+    with open(CONF, "w") as f: json.dump(s, f)
+
+def video(scene):
+    """Path of a built-in scene or of the person's own video; None for a still desktop"""
+    p = scene if scene and scene.startswith("/") else os.path.join(SCENES, f"{scene}.mp4") if scene else None
+    return p if p and os.path.isfile(p) else None
+
+def poster(scene):
+    p = os.path.join(SCENES, f"{scene}.jpg")
+    return p if scene and os.path.isfile(p) else None
+
+def on_battery():
+    base = "/sys/class/power_supply"; mains = []
+    try:
+        for d in os.listdir(base):
+            if open(f"{base}/{d}/type").read().strip() == "Mains": mains.append(open(f"{base}/{d}/online").read().strip() == "1")
+    except OSError: return False
+    return bool(mains) and not any(mains)
+
+class Screen(Gtk.Window):
+    """One window under the desktop per monitor: the scene's still picture, with the video on top of it"""
+    def __init__(self, geo, path, still, sock):
+        super().__init__(type=Gtk.WindowType.POPUP, title="PaneOS wallpaper"); self.geo, self.sock, self.proc, self.paused = geo, sock, None, False
+        self.set_accept_focus(False); self.set_type_hint(Gdk.WindowTypeHint.DESKTOP); self.move(geo.x, geo.y); self.set_default_size(geo.width, geo.height); self.set_size_request(geo.width, geo.height)
+        self.pix = None
+        if still:
+            p = GdkPixbuf.Pixbuf.new_from_file(still); k = max(geo.width / p.get_width(), geo.height / p.get_height())
+            self.pix = p.scale_simple(max(1, round(p.get_width() * k)), max(1, round(p.get_height() * k)), GdkPixbuf.InterpType.BILINEAR)
+        self.set_app_paintable(True); self.connect("draw", self.paint); self.realize()
+        self.area = Gdk.Window.new(self.get_window(), self.attrs(geo), Gdk.WindowAttributesType.X | Gdk.WindowAttributesType.Y)
+        self.show(); self.get_window().lower(); self.path = path; self.tries = 0; self.play()
+
+    def attrs(self, g):
+        a = Gdk.WindowAttr(); a.window_type = Gdk.WindowType.CHILD; a.wclass = Gdk.WindowWindowClass.INPUT_OUTPUT; a.x = a.y = 0; a.width, a.height = g.width, g.height; a.event_mask = 0; return a
+
+    def paint(self, _, cr):
+        cr.set_source_rgb(.05, .08, .14); cr.paint()
+        if self.pix:
+            Gdk.cairo_set_source_pixbuf(cr, self.pix, (self.geo.width - self.pix.get_width()) / 2, (self.geo.height - self.pix.get_height()) / 2); cr.paint()
+        return True
+
+    def play(self):
+        try: os.unlink(self.sock)
+        except OSError: pass
+        self.area.show()
+        self.proc = subprocess.Popen(["mpv", f"--wid={self.area.get_xid()}", "--no-config", "--no-audio", "--loop-file=inf", "--hwdec=auto-safe", "--vo=gpu,xv,x11", "--profile=fast", "--panscan=1.0",
+            "--no-osc", "--no-osd-bar", "--osd-level=0", "--no-input-default-bindings", "--input-vo-keyboard=no", "--cursor-autohide=no", "--stop-screensaver=no", "--no-terminal", "--ytdl=no", "--load-scripts=no",
+            f"--input-ipc-server={self.sock}", "--", self.path], stdin=subprocess.DEVNULL)
+        self.paused = False
+
+    def pause(self, want):
+        if want == self.paused: return
+        try:
+            with socket.socket(socket.AF_UNIX) as s: s.settimeout(.5); s.connect(self.sock); s.sendall(json.dumps({"command": ["set_property", "pause", want]}).encode() + b"\n"); s.recv(256)
+            self.paused = want
+        except OSError: pass                                             # not listening yet: tried again on the next tick
+
+    def check(self):
+        self.get_window().lower()
+        if self.proc and self.proc.poll() is not None:                   # the player stopped: the still picture stays, and it gets three more tries
+            self.area.hide(); self.proc = None; self.tries += 1
+            if self.tries <= 3: self.play()
+
+    def close_down(self):
+        if self.proc:
+            self.proc.terminate()
+            try: self.proc.wait(2)
+            except subprocess.TimeoutExpired: self.proc.kill()
+        self.destroy()
+
+class Live(Gtk.Application):
+    def __init__(self): super().__init__(application_id="org.paneos.Live", flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE); self.screens = None; self.ours = 0
+
+    def do_command_line(self, _):
+        if self.screens is None:
+            self.screens = []; self.hold(); self.tmp = tempfile.mkdtemp(prefix="paneos-live-"); self.wnck = Wnck.Screen.get_default(); self.wnck.force_update()
+            for s in ("monitors-changed", "size-changed"): Gdk.Screen.get_default().connect(s, lambda *_: self.later())
+            self.bus = Gio.bus_get_sync(Gio.BusType.SESSION); self.pending = 0
+            self.bus.signal_subscribe(None, "org.xfce.Xfconf", "PropertyChanged", "/org/xfce/Xfconf", None, 0, self.changed)
+            for sig in (signal.SIGTERM, signal.SIGINT): GLib.unix_signal_add(0, sig, self.stop)
+            # otherwise the window manager would draw a screen-sized video in front of everything
+            subprocess.run(["xfconf-query", "-c", "xfwm4", "-p", "/general/unredirect_overlays", "-n", "-t", "bool", "-s", "false"])
+            GLib.timeout_add(1500, self.tick)
+        self.apply(); return 0
+
+    def later(self):
+        if self.pending: GLib.source_remove(self.pending)
+        def go(): self.pending = 0; self.apply(); return False
+        self.pending = GLib.timeout_add(800, go)
+
+    def apply(self):
+        s = settings(); path = video(s["scene"])
+        for w in self.screens: w.close_down()
+        self.screens = []
+        if not path: return
+        d = Gdk.Display.get_default()
+        self.screens = [Screen(d.get_monitor(i).get_geometry(), path, poster(s["scene"]), f"{self.tmp}/{i}") for i in range(d.get_n_monitors())]
+        self.backdrop(["image-style", "int", "0"], ["color-style", "int", "0"], ["rgba1", None, None])
+
+    def backdrop(self, *props):
+        """Makes the desktop's own background see-through (or, with a picture, solid again) on every monitor"""
+        self.ours = GLib.get_monotonic_time() + 4_000_000; scr = Gdk.Screen.get_default()
+        for name in {scr.get_monitor_plug_name(i) or str(i) for i in range(scr.get_n_monitors())}:
+            for p, t, v in props:
+                q = ["xfconf-query", "-c", "xfce4-desktop", "-p", f"/backdrop/screen0/monitor{name}/workspace0/{p}", "-n"]
+                subprocess.run(q + (["-t", t, "-s", v] if t else ["-t", "double", "-s", "0"] * 4), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def changed(self, _c, _s, _p, _i, _n, params):
+        """A picture chosen in the desktop settings wins over the video"""
+        ch, prop, val = params.unpack()
+        if ch == "xfce4-desktop" and GLib.get_monotonic_time() > self.ours and self.screens and (prop.endswith("/last-image") or prop.endswith("/image-style") and val != 0):
+            save(scene=""); [w.close_down() for w in self.screens]; self.screens = []; self.backdrop(["image-style", "int", "5"])
+
+    def covered(self, g):
+        ws = self.wnck.get_active_workspace()
+        for w in self.wnck.get_windows():
+            if w.is_minimized() or (ws and not w.is_visible_on_workspace(ws)) or w.get_window_type() in (Wnck.WindowType.DESKTOP, Wnck.WindowType.DOCK): continue
+            if w.is_fullscreen() or w.is_maximized():
+                x, y, W, H = w.get_geometry()
+                if g.x <= x + W / 2 < g.x + g.width and g.y <= y + H / 2 < g.y + g.height: return True
+        return False
+
+    def tick(self):
+        if self.screens:
+            low = not settings()["battery"] and on_battery()
+            for w in self.screens: w.check(); w.pause(low or self.covered(w.geo))
+        return True
+
+    def stop(self): [w.close_down() for w in self.screens]; self.quit(); return False
+
+if __name__ == "__main__": sys.exit(Live().run(sys.argv))

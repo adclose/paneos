@@ -8,9 +8,9 @@ from gi.repository import Gtk, Gdk, GdkX11, Gio, GLib, Pango
 
 BAR = 48
 RECENT = os.path.join(GLib.get_user_data_dir(), "paneos-start-recent.json")
-PINNED = ["rustyfiles", "xfce4-terminal", "org.xfce.mousepad", "xfce-settings-manager", "galculator",
-          "xfce4-taskmanager", "org.xfce.ristretto", "xfce4-screenshooter", "xfce-display-settings",
-          "org.pulseaudio.pavucontrol", "org.gnome.DejaDup", "paneos-install"]
+PINNED = ["rustyfiles", "brave-browser", "xfce4-terminal", "org.xfce.mousepad", "xfce-settings-manager", "paneos-wallpaper",
+          "galculator", "xfce4-taskmanager", "org.xfce.ristretto", "xfce4-screenshooter", "org.gnome.DejaDup", "xfce-display-settings",
+          "org.pulseaudio.pavucontrol", "paneos-install"]
 CSS = b"""
 window.start { background: transparent; }
 .panel { background: rgba(243,243,243,0.98); border-radius: 9px; border: 1px solid rgba(0,0,0,0.14); }

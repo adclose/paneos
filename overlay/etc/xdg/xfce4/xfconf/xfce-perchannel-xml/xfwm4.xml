@@ -4,6 +4,7 @@
   <property name="title_font" type="string" value="Selawik 9"/>
   <property name="title_alignment" type="string" value="left"/>
   <property name="button_layout" type="string" value="|HMC"/>
+  <property name="unredirect_overlays" type="bool" value="false"/>
   <property name="use_compositing" type="bool" value="true"/>
   <property name="show_frame_shadow" type="bool" value="true"/>
   <property name="show_popup_shadow" type="bool" value="true"/>

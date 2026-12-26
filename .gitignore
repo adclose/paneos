@@ -5,3 +5,4 @@ work/
 *.log
 packages-manifest.txt
 SHA256SUMS
+boot-test-*.jpg

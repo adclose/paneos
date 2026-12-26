@@ -1,0 +1,4 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+[ -e /usr/lib/paneos/desktop-shim.so ] && export LD_PRELOAD=/usr/lib/paneos/desktop-shim.so
+exec /usr/bin/xfdesktop "$@"

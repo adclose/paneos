@@ -1,13 +1,13 @@
-# Builds the ISO on every push. To publish: Actions > Build ISO > Run workflow, and enter a version such as v1.1.
+# Builds the ISO on every push. To publish: Actions > Build ISO > Run workflow, and enter a version such as v1.2.
 name: Build ISO
 on:
   push:
     branches: [main]
-    paths-ignore: ['**.md', '*.png']
+    paths-ignore: ['**.md', '*.png', '*.jpg']
   workflow_dispatch:
     inputs:
       version:
-        description: 'Release version to publish, such as v1.1 (empty: build only)'
+        description: 'Release version to publish, such as v1.2 (empty: build only)'
         required: false
         default: ''
 permissions:
@@ -21,13 +21,17 @@ jobs:
       - name: Tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends mmdebstrap xorriso squashfs-tools mtools dosfstools grub-pc-bin grub-efi-amd64-bin grub-common
+          sudo apt-get install -y --no-install-recommends mmdebstrap xorriso squashfs-tools mtools dosfstools grub-pc-bin grub-efi-amd64-bin grub-common gcc curl qemu-system-x86 imagemagick
       - name: Base system
         run: sudo ./base.sh
       - name: ISO
         run: |
           sudo ./image.sh
           sha256sum paneos.iso | tee SHA256SUMS
+      - name: Apps start
+        run: sudo ./test/apps.sh
+      - name: Boot test
+        run: sudo ./test/boot.sh
       - uses: actions/upload-artifact@v7
         with:
           name: paneos
@@ -35,6 +39,7 @@ jobs:
             paneos.iso
             SHA256SUMS
             packages-manifest.txt
+            boot-test-*.jpg
           retention-days: 7
           compression-level: 0
           if-no-files-found: error

@@ -1,0 +1,47 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""PaneOS wallpaper picker: moving scenes, your own video, or a still picture"""
+import importlib.machinery, importlib.util, subprocess, warnings
+warnings.simplefilter("ignore", DeprecationWarning)
+import gi
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gdk, GdkPixbuf, Gtk, Pango
+loader = importlib.machinery.SourceFileLoader("live", "/usr/bin/paneos-live"); live = importlib.util.module_from_spec(importlib.util.spec_from_loader("live", loader)); loader.exec_module(live)
+NAMES = [("peaks", "Above the clouds"), ("dunes", "Golden dunes"), ("ocean", "Ocean sunset"), ("aurora", "Aurora lake"), ("silk", "Silk")]
+CSS = b".card { padding: 5px; border-radius: 10px; border: 3px solid transparent; background: none; box-shadow: none; } .card:hover { background: rgba(0,0,0,.05); } .card.on { border-color: #0067c0; } .title { font-size: 20px; font-weight: bold; }"
+
+class Picker(Gtk.Window):
+    def __init__(self):
+        super().__init__(title="Wallpaper", icon_name="preferences-desktop-wallpaper"); self.set_default_size(800, 500); self.set_position(Gtk.WindowPosition.CENTER)
+        p = Gtk.CssProvider(); p.load_from_data(CSS); Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), p, 900)
+        b = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, border_width=20); self.add(b)
+        t = Gtk.Label(label="Moving wallpapers", xalign=0); t.get_style_context().add_class("title"); b.pack_start(t, False, False, 0)
+        g = Gtk.FlowBox(valign=Gtk.Align.START, selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=3, min_children_per_line=3, homogeneous=True, column_spacing=6, row_spacing=6); b.pack_start(g, True, True, 0); self.cards = {}
+        for key, name in NAMES:
+            pic = live.poster(key)
+            if not pic: continue
+            c = Gtk.Button(); c.get_style_context().add_class("card"); v = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+            v.pack_start(Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(pic, 236, 133, True)), False, False, 0); v.pack_start(Gtk.Label(label=name), False, False, 0); c.add(v)
+            c.connect("clicked", lambda _, k=key: self.choose(k)); g.add(c); self.cards[key] = c
+        r = Gtk.Box(spacing=8); b.pack_start(r, False, False, 0)
+        for text, fn in (("Use my own video…", self.own), ("Use a still picture…", self.still)):
+            x = Gtk.Button(label=text); x.connect("clicked", fn); r.pack_start(x, False, False, 0)
+        k = Gtk.CheckButton(label="Keep moving on battery", active=live.settings()["battery"]); k.connect("toggled", lambda w: live.save(battery=w.get_active())); r.pack_end(k, False, False, 0)
+        self.note = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.MIDDLE); b.pack_start(self.note, False, False, 0)
+        self.mark(); self.connect("destroy", Gtk.main_quit); self.show_all()
+
+    def mark(self):
+        s = live.settings()["scene"]
+        for k, c in self.cards.items(): (c.get_style_context().add_class if k == s else c.get_style_context().remove_class)("on")
+        self.note.set_text(f"Playing {s}" if s.startswith("/") else "Pauses by itself when a window covers the screen." if s else "Showing a still picture.")
+
+    def choose(self, scene): live.save(scene=scene); subprocess.Popen(["paneos-live", "--reload"], start_new_session=True); self.mark()
+
+    def own(self, _):
+        d = Gtk.FileChooserNative(title="Choose a video", transient_for=self, action=Gtk.FileChooserAction.OPEN); f = Gtk.FileFilter(); f.set_name("Videos"); f.add_mime_type("video/*"); d.add_filter(f)
+        if d.run() == Gtk.ResponseType.ACCEPT: self.choose(d.get_filename())
+        d.destroy(); self.mark()
+
+    def still(self, _): subprocess.Popen(["xfdesktop-settings"], start_new_session=True)
+
+Picker(); Gtk.main()

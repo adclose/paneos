@@ -1,7 +1,7 @@
 # Licenses
 
-PaneOS's own code and artwork (build scripts, Start menu, search, hot corners, installer, configuration, wallpaper, logo) is
-Copyright (C) 2026 adclose and PaneOS contributors, licensed **GPL-3.0-or-later** (see `LICENSE`).
+PaneOS's own code and artwork (build scripts, Start menu, search, hot corners, installer, configuration, logo, still and
+moving wallpapers and the program that renders them) is Copyright (C) 2026 Close Group LLC, licensed **GPL-3.0-or-later** (see `LICENSE`).
 
 Everything else keeps its own license.
 
@@ -20,9 +20,19 @@ License texts are in `LICENSE` and `licenses/`.
 Unmodified Ubuntu 26.04 LTS packages, some with documentation, translations and unused firmware files left out. Each package's
 license is in the running system at `/usr/share/doc/<package>/copyright`. Firmware files are redistributable but not all are open source.
 
+Added on top of those:
+
+| Part | License | Source |
+|---|---|---|
+| Brave browser, unmodified, from Brave's package source, which also updates it | MPL-2.0 and others: open `brave://credits` | https://github.com/brave/brave-browser |
+| opencode 1.19.6, unmodified | MIT | https://github.com/anomalyco/opencode |
+
+**Claude Code is not included.** It is proprietary software of Anthropic PBC, so the `claude` command downloads it from Anthropic the
+first time it is run, under [Anthropic's terms](https://code.claude.com/docs/en/legal-and-compliance).
+
 **Source code:** `packages-manifest.txt`, on each release, lists every package with its source name and version. Get any of them from
 `https://launchpad.net/ubuntu/+source/<source>/<version>`, or with `apt-get source <package>` once `deb-src` is enabled.
 
 ## Names
-PaneOS is an independent project. It is not affiliated with or endorsed by Microsoft, Apple, Canonical or the RustyFiles authors.
-Windows, macOS, Ubuntu and other names belong to their owners and are used only to describe compatibility and origin.
+PaneOS is an independent project. It is not affiliated with or endorsed by Microsoft, Apple, Canonical, Brave Software, Anthropic, Anomaly
+or the RustyFiles authors. Windows, macOS, Ubuntu, Brave, Claude, opencode and other names belong to their owners and are used only to describe compatibility and origin.

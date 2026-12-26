@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Stage 2: apply the PaneOS look, add rustyfiles, and pack a bootable BIOS+UEFI ISO (run as root)
 set -e; cd "$(dirname "$0")"; umask 022
+OPENCODE=1.19.6
+OPENCODE_SHA512=e75e22d5c8fc64672040a5e0dc4a807b6615579203ec42b7bba2ee22ab123e1a559d60f05a38897a363384e5876d1318a5f6d56ede831da6ecf4151bc079fbce
 R=$PWD/work/root; DEB=${DEB:-$(ls debs/rustyfiles_*_amd64.deb | tail -1)}
 if [ -z "$FAST" ]; then
 rm -rf work; mkdir -p work/iso/live work/iso/boot/grub; cp -a rootfs "$R"
@@ -10,18 +12,37 @@ cp sources.list "$R/etc/apt/sources.list"
 cp -a themes/. "$R/usr/share/themes/"; cp -a icons/. "$R/usr/share/icons/"
 fi
 cp -rP --no-preserve=ownership overlay/. "$R/"; chmod 755 "$R"/usr/bin/paneos-* "$R"/usr/local/bin/*
+mkdir -p "$R/usr/share/doc/paneos"; cp -r LICENSE THIRD-PARTY.md licenses "$R/usr/share/doc/paneos/"
 # rustyfiles package
 cp "$DEB" "$R/tmp/rf.deb"; chroot "$R" dpkg -i /tmp/rf.deb; rm "$R/tmp/rf.deb"
+# lets the moving wallpaper show through the desktop
+mkdir -p "$R/usr/lib/paneos"; gcc -shared -fPIC -O2 -o "$R/usr/lib/paneos/desktop-shim.so" src/desktop-shim.c -ldl
+# opencode (MIT): the build that runs on any 64-bit PC, checked against the published hash
+if [ -z "$NO_APPS" ] && [ ! -x "$R/usr/local/bin/opencode" ]; then
+  curl -fsSL -o work/opencode.tgz "https://registry.npmjs.org/opencode-linux-x64-baseline/-/opencode-linux-x64-baseline-$OPENCODE.tgz"
+  echo "$OPENCODE_SHA512  work/opencode.tgz" | sha512sum -c --quiet
+  tar xzf work/opencode.tgz -C work package/bin/opencode; install -m755 work/package/bin/opencode "$R/usr/local/bin/opencode"; rm -rf work/package work/opencode.tgz
+fi
+# Brave, from Brave's own signed package source, which also delivers its updates
+if [ -z "$NO_APPS$NO_BRAVE" ] && [ ! -x "$R/usr/bin/brave-browser" ]; then
+  B=https://brave-browser-apt-release.s3.brave.com
+  curl -fsSL -o "$R/usr/share/keyrings/brave-browser-archive-keyring.gpg" $B/brave-browser-archive-keyring.gpg
+  curl -fsSL -o "$R/etc/apt/sources.list.d/brave-browser-release.sources" $B/brave-browser.sources
+  mv "$R/etc/resolv.conf" work/resolv.conf; cp -L /etc/resolv.conf "$R/etc/resolv.conf"; mount -t proc proc "$R/proc"
+  trap 'umount "$R/proc" 2>/dev/null || true' EXIT
+  chroot "$R" apt-get update; DEBIAN_FRONTEND=noninteractive chroot "$R" apt-get install -y --no-install-recommends brave-browser
+  umount "$R/proc"; rm -f "$R/etc/resolv.conf"; mv work/resolv.conf "$R/etc/resolv.conf"; rm -f "$R"/var/cache/apt/archives/*.deb
+fi
 # hide entries a Windows user would never look for
-for f in xfce4-file-manager xfce4-mail-reader xfce4-web-browser xfce4-terminal-emulator python3.14 org.gnome.Zenity panel-desktop-handler panel-preferences xfce4-notifyd-config xfce4-accessibility-settings xfce4-color-settings xfce-wmtweaks-settings xfce-workspaces-settings xfce4-settings-editor xfce4-session-logout org.xfce.mousepad-settings xfce4-terminal-settings xfce4-clipman xfce4-clipman-settings org.xfce.xfdashboard-settings org.xfce.xfdashboard redshift redshift-gtk xfce-session-settings xfce4-mime-settings xfce4-power-manager-settings xfce-ui-settings xfce-wm-settings; do
+for f in xfce4-file-manager xfce4-mail-reader xfce4-web-browser xfce4-terminal-emulator python3.14 org.gnome.Zenity panel-desktop-handler panel-preferences xfce4-notifyd-config xfce4-accessibility-settings xfce4-color-settings xfce-wmtweaks-settings xfce-workspaces-settings xfce4-settings-editor xfce4-session-logout org.xfce.mousepad-settings xfce4-terminal-settings xfce4-clipman xfce4-clipman-settings org.xfce.xfdashboard-settings org.xfce.xfdashboard redshift redshift-gtk xfce-backdrop-settings xfce-session-settings xfce4-mime-settings xfce4-power-manager-settings xfce-ui-settings xfce-wm-settings; do
   D="$R/usr/share/applications/$f.desktop"; [ -f "$D" ] && { grep -q ^NoDisplay= "$D" && sed -i 's/^NoDisplay=.*/NoDisplay=true/' "$D" || sed -i '0,/^\[Desktop Entry\]/s//&\nNoDisplay=true/' "$D"; }; done
-nm(){ [ -f "$R/usr/share/applications/$1.desktop" ] && sed -i "/^Name\[/d;/^GenericName/d;0,/^Name=.*/s//Name=$2/" "$R/usr/share/applications/$1.desktop"; }
+nm(){ [ -f "$R/usr/share/applications/$1.desktop" ] && sed -i "/^Name\[/d;/^GenericName/d;0,/^Name=.*/s//Name=$2/" "$R/usr/share/applications/$1.desktop" || true; }
 nm xfce4-terminal Terminal; nm org.xfce.mousepad Notepad; nm galculator Calculator; nm xfce4-taskmanager "Task Manager"; nm org.xfce.ristretto Photos; nm xfce4-screenshooter "Snipping Tool"; nm xfce-settings-manager Settings; nm xfce-display-settings Display; nm org.pulseaudio.pavucontrol Sound; nm nm-connection-editor "Network Connections"
-nm org.gnome.DejaDup Backup; nm xfce4-appfinder "Search Apps"; nm xfce4-run Run
+nm org.gnome.DejaDup Backup; nm mpv "Media Player"; nm brave-browser Brave; nm xfce4-appfinder "Search Apps"; nm xfce4-run Run
 # identity
 cat > "$R/etc/os-release" <<X
 NAME="PaneOS"
-PRETTY_NAME="PaneOS 1.1 (based on Ubuntu 26.04 LTS)"
+PRETTY_NAME="PaneOS 1.2 (based on Ubuntu 26.04 LTS)"
 VERSION_ID="26.04"
 VERSION_CODENAME=resolute
 UBUNTU_CODENAME=resolute

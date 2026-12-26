@@ -1,4 +1,4 @@
-First public release: a minimal Ubuntu 26.04 LTS system styled like Windows 11, with Mac-inspired search, window overview, hot corners and clipboard history, and RustyFiles 1.3.4 as the file explorer.
+A minimal Ubuntu 26.04 LTS system styled like Windows 11, with Mac-inspired search, window overview, hot corners and moving wallpapers. Includes RustyFiles 1.3.4 as the file explorer, the Brave browser and opencode; `claude` installs Claude Code on first use.
 
 **Download `paneos.iso`** and see the [README](https://github.com/adclose/paneos#try-it) for running it in a virtual machine or from USB.
 
