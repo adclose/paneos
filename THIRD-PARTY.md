@@ -10,7 +10,7 @@ Everything else keeps its own license.
 |---|---|---|---|
 | RustyFiles 1.3.4, unmodified, built from tag v1.3.4 (the ARM build is made by `rustyfiles.sh`) | `debs/` | MIT, plus its own dependencies' notices | https://github.com/gelenmedya/rustyfiles/tree/v1.3.4 |
 | Fluent GTK theme, generated, unused parts removed | `themes/` | GPL-3.0 | https://github.com/vinceliuice/Fluent-gtk-theme commit 7a49a464 |
-| Fluent icon theme, generated | `icons/` | GPL-3.0 | https://github.com/vinceliuice/Fluent-icon-theme commit c8a244f5 |
+| Fluent icon theme, generated; a RustyFiles icon was added, recolored blue in December 2026 from the original (MIT; bolt from Lucide, ISC) | `icons/` | GPL-3.0 | https://github.com/vinceliuice/Fluent-icon-theme commit c8a244f5 |
 | Selawik font, compiled from its published sources | `overlay/usr/share/fonts/truetype/selawik/` | SIL OFL 1.1 | https://github.com/microsoft/Selawik commit 89362e84 |
 | Overview theme, changed December 2026 from xfdashboard's default theme, (C) 2012-2022 Stephan Haller | `overlay/usr/share/themes/PaneOS-overview/` | GPL-2.0-or-later | https://git.xfce.org/apps/xfdashboard/ |
 
@@ -25,6 +25,7 @@ Added on top of those:
 | Part | License | Source |
 |---|---|---|
 | Brave browser, unmodified, from Brave's package source, which also updates it | MPL-2.0 and others: open `brave://credits` | https://github.com/brave/brave-browser |
+| 71 photo wallpapers, cropped and resized; the cropped CC BY-SA photos are under the same license as their originals | CC0, CC BY and CC BY-SA: one line per photo with its photographer, license and Commons page number in `photos/photos.tsv`, and in the system in the wallpaper picker and `/usr/share/doc/paneos/PHOTOS.md` | https://commons.wikimedia.org/ |
 | opencode 1.19.6, unmodified | MIT | https://github.com/anomalyco/opencode |
 
 **Claude Code is not included.** It is proprietary software of Anthropic PBC, so the `claude` command downloads it from Anthropic the
@@ -34,5 +35,5 @@ first time it is run, under [Anthropic's terms](https://code.claude.com/docs/en/
 `https://launchpad.net/ubuntu/+source/<source>/<version>`, or with `apt-get source <package>` once `deb-src` is enabled.
 
 ## Names
-PaneOS is an independent project. It is not affiliated with or endorsed by Microsoft, Apple, Canonical, Brave Software, Anthropic, Anomaly
+The photographers don't endorse PaneOS. PaneOS is an independent project. It is not affiliated with or endorsed by Microsoft, Apple, Canonical, Brave Software, Anthropic, Anomaly
 or the RustyFiles authors. Windows, macOS, Ubuntu, Brave, Claude, opencode and other names belong to their owners and are used only to describe compatibility and origin.

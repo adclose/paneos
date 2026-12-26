@@ -41,12 +41,16 @@ Built on Ubuntu 26.04 LTS and XFCE, with no snaps. Comes with the Brave browser 
 ![Window overview](overview.png)
 ![Search box](search.png)
 
-## Moving wallpapers
-Five original scenes that loop without a seam: Above the clouds, Golden dunes, Ocean sunset, Aurora lake and Silk. Pick one, your own video or a still picture in Start > Wallpaper. They pause when a window covers the screen, and on battery unless you say otherwise.
+## Wallpapers
+Pick one in Start > Wallpaper, or use your own video or picture.
+
+**Moving:** five original scenes that drift slowly and loop without a seam: Above the clouds, Golden dunes, Ocean sunset, Aurora lake and Silk. They pause when a window covers the screen, and on battery unless you say otherwise.
 
 ![Moving wallpapers](wallpapers.jpg)
 
-They are computed, not filmed: `wallpapers/scenes.c` draws them and `wallpapers/render.sh` makes the videos (`SIZE=3840x2160 ./render.sh` for 4K).
+They are computed, not filmed: `wallpapers/scenes.c` draws them and `wallpapers/render.sh` makes the videos (`SIZE=3840x2160 ./render.sh` for 4K). The "Render wallpapers" workflow does it on GitHub.
+
+**Photos:** 41 landscapes and 30 cities from every continent, by Wikimedia Commons photographers under free licenses. The picker shows who took each one. To add or change photos, edit `photos/photos.tsv`; `photos/fetch.py` downloads and crops them during the build.
 
 ## Coding tools
 - **`opencode`** is ready to use.
@@ -63,13 +67,13 @@ They are computed, not filmed: `wallpapers/scenes.c` draws them and `wallpapers/
 ## Build it
 On Ubuntu 24.04 or later:
 
-    sudo apt install mmdebstrap xorriso squashfs-tools mtools dosfstools grub-pc-bin grub-efi-amd64-bin grub-common gcc curl
+    sudo apt install mmdebstrap xorriso squashfs-tools mtools dosfstools grub-pc-bin grub-efi-amd64-bin grub-common gcc curl python3-pil
     sudo ./base.sh      # downloads the base system
     sudo ./image.sh     # builds paneos.iso
 
 On an ARM machine the same steps make `paneos-arm64.iso`: install `grub-efi-arm64-bin` instead of the two `grub-...` packages for PCs, and run `./rustyfiles.sh` first to build RustyFiles (needs Rust).
 
-Options go before `./image.sh`: `TZONE=Europe/London` changes the time zone (default America/Denver), `NO_BRAVE=1` leaves out Brave, `NO_APPS=1` leaves out Brave and opencode.
+Options go before `./image.sh`: `TZONE=Europe/London` changes the time zone (default America/Denver), `NO_BRAVE=1` leaves out Brave, `NO_PHOTOS=1` leaves out the photo wallpapers, `NO_APPS=1` leaves out Brave and opencode.
 
 | To change | Edit |
 |---|---|
