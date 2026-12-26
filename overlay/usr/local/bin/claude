@@ -1,6 +1,7 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Claude Code may not be redistributed, so PaneOS ships this starter: the first run fetches it from Anthropic, later runs start it.
+export PATH="$HOME/.local/bin:$PATH"
 C="$HOME/.local/bin/claude"
 if [ ! -x "$C" ]; then
   [ -t 0 ] || { echo "Claude Code isn't installed yet. Run 'claude' in a terminal once to install it." >&2; exit 127; }

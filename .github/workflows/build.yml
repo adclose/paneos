@@ -31,7 +31,7 @@ jobs:
       - name: Apps start
         run: sudo ./test/apps.sh
       - name: Boot test
-        run: sudo ./test/boot.sh
+        run: sudo --preserve-env=GITHUB_ACTIONS ./test/boot.sh
       - uses: actions/upload-artifact@v7
         with:
           name: paneos
