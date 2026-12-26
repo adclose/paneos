@@ -33,6 +33,7 @@ Built on Ubuntu 26.04 LTS and XFCE, with no snaps and no web browser. To add a b
 | Night light, do not disturb | Win+Space, then "night" or "disturb" |
 
 ![Window overview](overview.png)
+![Search box](search.png)
 
 ## Known limits
 - Tested in an emulator only, not yet on real hardware. Reports are welcome.
