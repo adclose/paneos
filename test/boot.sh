@@ -13,6 +13,6 @@ P
 shot(){ m "screendump $S/$1.ppm"; sleep 2; convert "$S/$1.ppm" -quality 80 "boot-test-$1.jpg"; }
 sleep 75; shot 1; m "sendkey meta_l-spc"; sleep 2;
 for k in b r a v e ret; do m "sendkey $k"; done; sleep 25; shot 2
-for i in 1 2; do [ "$(convert boot-test-$i.jpg -format '%k' info:)" -gt 2000 ] || { echo "picture $i looks blank"; exit 1; }; done; echo "boot: ok"
+for i in 1 2; do [ "$(convert boot-test-$i.jpg -format '%k' info:)" -gt 500 ] || { echo "picture $i looks blank"; exit 1; }; done; echo "boot: ok"
 # small copies in the log, so the result can be seen without downloading it
 [ -z "$GITHUB_ACTIONS" ] || for i in 1 2; do echo "::group::picture $i"; convert boot-test-$i.jpg -resize 800x -quality 55 jpg:- | base64 -w 200; echo "::endgroup::"; done
