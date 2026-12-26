@@ -7,5 +7,5 @@ mount -t proc proc "$C/proc"; mount --rbind /dev "$C/dev"; mount --make-rslave "
 u(){ chroot "$C" env -i TERM=xterm su - user -c "$1"; }   # a clean login, without the build machine's settings
 u 'opencode --version'; u 'brave-browser --version'
 [ "$(u 'xdg-mime query default x-scheme-handler/https')" = brave-browser.desktop ]
-u 'yes | script -qec "claude --version" /dev/null' | tail -3; u '~/.local/bin/claude --version'
+u 'printf "y\n" | timeout 300 script -qec "claude --version" /dev/null' | tail -8; u '~/.local/bin/claude --version'
 echo "apps: ok"
