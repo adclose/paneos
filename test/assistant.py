@@ -50,7 +50,7 @@ elif what == "store":
     system.flathub(); print(system.run("flatpak", "remote-info", "--user", "flathub", "org.gimp.GIMP", timeout=180).splitlines()[:3])
 elif what == "live":
     c = Chat("reject"); L = c.s.models(); print("free models:", [x[1] for x in L if x[3]]); m = c.s.pick(); print("chosen:", m); assert m and m[3]
-    for q, want in (("Turn on dark mode", "paneos_change_setting"), ("Find me a good free photo editor", "paneos_search_apps"), ("Please install Spotify", "paneos_install_app")):
+    for q, want in (("Turn on dark mode", "paneos_change_setting"), ("Find me a good free photo editor", "paneos_search_apps"), ("Please install GIMP", "paneos_install_app")):
         t = time.time(); done = c.ask(q, m, 180); print(f"{q!r}: {time.time() - t:.0f}s done={done} asked={c.asked} used={[(r[0], r[1]) for r in c.results]} said={c.text[:200]!r} errors={c.errors}", flush=True); assert any(r[0] == want for r in c.results), q
     c.s.stop()
 print(f"assistant {what}: ok")
