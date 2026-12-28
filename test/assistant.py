@@ -34,7 +34,7 @@ if what == "rules":
         c = Chat("reject")
         for q, tool in (("run a command", "bash"), ("make it dark", "paneos_change_setting"), ("install gimp", "paneos_install_app"), ("show errors", "paneos_recent_problems")):
             assert c.ask(q, m), q; assert c.asked == [tool], (q, c.asked); assert c.results and c.results[-1][2] == "error", (q, c.results)
-        assert not os.path.exists(F); assert c.ask("why is it slow", m) and c.asked == [] and c.results[-1][::2] == ("paneos_system_status", "completed"), c.results
+        assert not os.path.exists(F); assert c.s.api("GET", "/path")["worktree"] == opencode.DATA, "opencode must not take the whole disk as its project"; assert c.ask("why is it slow", m) and c.asked == [] and c.results[-1][::2] == ("paneos_system_status", "completed"), c.results
         c.reply = "once"; assert c.ask("run a command", m) and c.asked == ["bash"] and os.path.exists(F); assert c.ask("run a command", m) and c.asked == ["bash"], "a second command must ask again"
         b = float(open(f"/proc/{c.s.proc.pid}/stat").read().split(")")[1].split()[11]); time.sleep(6); assert float(open(f"/proc/{c.s.proc.pid}/stat").read().split(")")[1].split()[11]) - b < 150, "opencode keeps the processor busy while idle"
         c.s.stop(); time.sleep(1); assert c.s.proc.poll() is not None

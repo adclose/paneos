@@ -294,7 +294,7 @@ class Approve(Gtk.Box):
         if ours: self.fill(system.describe(name, args, look_up=False), name not in ("install_app", "remove_app")); bg(lambda: system.describe(name, args), lambda d, e: self.said is None and self.fill(d or system.describe(name, args, look_up=False), True, True))
         else:
             what = {"bash": "Run this command?", "edit": "Change this file?", "write": "Change this file?", "read": "Read this file and send it to the AI?", "glob": "Look for files by name?", "grep": "Search inside your files?", "webfetch": "Open this web page?", "external_directory": "Work in this folder?"}.get(req["permission"], f"Allow {req['permission']}?")
-            detail = args.get("command") if req["permission"] == "bash" else "\n".join(req.get("patterns") or []) or json.dumps(args, ensure_ascii=False)
+            detail = args.get("command") if req["permission"] == "bash" else args["filePath"] if req["permission"] == "read" and args.get("filePath") else "\n".join(req.get("patterns") or []) or json.dumps(args, ensure_ascii=False)
             if req["permission"] == "edit": detail = (req.get("metadata") or {}).get("diff") or detail
             self.fill({"title": what, "text": "Commands can change or delete anything you can. Allow it only if you understand it." if req["permission"] == "bash" else "", "yes": "Allow"}, True); l = cls(Gtk.Label(label=detail or "", xalign=0, selectable=True, can_focus=False, wrap=True, wrap_mode=Pango.WrapMode.CHAR), "pa-code"); self.pack_start(scroll(l, max_content_height=260, propagate_natural_height=True), False, False, 0)
         self.pack_start(self.foot, False, False, 0)

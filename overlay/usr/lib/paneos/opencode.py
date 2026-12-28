@@ -22,11 +22,15 @@ class Server:
     def __init__(self, on_event): self.on_event, self.proc, self.port, self.key, self.stopping = on_event, None, 0, secrets.token_urlsafe(32), False
 
     def start(self):
-        os.makedirs(DATA, exist_ok=True); extra = json.loads(os.environ.get("PANEOS_ASSISTANT_CONFIG", "{}")); L = local_models()
+        # opencode takes the nearest repository as its project and lists every file in it. Without one here that would be the
+        # whole disk, which keeps a processor core busy and takes over 1 GB of memory, so the assistant gets a small one of its own.
+        os.makedirs(DATA, exist_ok=True)
+        if not os.path.isdir(DATA + "/.git"): subprocess.run(["git", "init", "-q", DATA], capture_output=True)
+        extra = json.loads(os.environ.get("PANEOS_ASSISTANT_CONFIG", "{}")); L = local_models()
         if L: extra.setdefault("provider", {})["ollama"] = {"npm": "@ai-sdk/openai-compatible", "name": "On this computer", "options": {"baseURL": OLLAMA + "/v1"}, "models": {m: {"name": m} for m in L}}
         s = socket.socket(); s.bind(("127.0.0.1", 0)); self.port = s.getsockname()[1]; s.close()
         env = {k: v for k, v in os.environ.items() if not k.startswith("OPENCODE") or k in ("OPENCODE_API_KEY", "OPENCODE_MODELS_URL")} | {"OPENCODE_CONFIG": ETC + "/opencode.json", "OPENCODE_CONFIG_CONTENT": json.dumps(extra), "OPENCODE_SERVER_PASSWORD": self.key, "OPENCODE_DISABLE_PROJECT_CONFIG": "1",
-            "OPENCODE_DISABLE_FFF": "1", "OPENCODE_EXPERIMENTAL_DISABLE_FILEWATCHER": "1"}   # without these it indexes and watches the whole disk, which takes a processor core and over 1 GB of memory
+            "OPENCODE_DISABLE_FFF": "1", "OPENCODE_EXPERIMENTAL_DISABLE_FILEWATCHER": "1"}
         libc = ctypes.CDLL(None)
         self.log = open(os.path.join(DATA, "opencode.log"), "w")
         up = threading.Event()

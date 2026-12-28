@@ -30,6 +30,7 @@ xdg-desktop-portal
 xdg-desktop-portal-gtk
 pkexec
 unattended-upgrades
+ripgrep
 cups
 cups-browsed
 cups-filters
