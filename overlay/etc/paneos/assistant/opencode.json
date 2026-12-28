@@ -11,7 +11,11 @@
     "/usr/lib/paneos/mcp"
    ],
    "enabled": true,
-   "timeout": 3600000
+   "timeout": 3600000,
+   "environment": {
+    "XDG_CONFIG_HOME": "{env:PANEOS_CONFIG_HOME}",
+    "SHELL": "{env:PANEOS_SHELL}"
+   }
   }
  },
  "permission": {

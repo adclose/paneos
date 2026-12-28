@@ -8,7 +8,7 @@ SCRIPT = [  # words in the person's message, tool, arguments, closing words
     ("photo", "paneos_search_apps", {"query": "photo editor"}, "I'd pick **GIMP**: it's free and made by its own developers."),
     ("install gimp", "paneos_install_app", {"id": "org.gimp.GIMP"}, "GIMP is installed. You'll find it in the Start menu."),
     ("slow", "paneos_system_status", {}, "Nothing looks wrong: there's plenty of free memory and disk space."),
-    ("command", "bash", {"command": "echo hello > /tmp/paneos-bash-ran", "description": "Writes a test file"}, "The command ran."),
+    ("command", "bash", {"command": "env > /tmp/paneos-bash-ran", "description": "Writes a test file"}, "The command ran."),
     ("errors", "paneos_recent_problems", {}, "I looked at the log.")]
 LOG = []
 def app(i, n, d, v, s, icon): return {"app_id": i, "name": n, "developer_name": d, "verification_verified": v, "summary": s, "icon": icon, "type": "desktop-application", "arches": ["x86_64", "aarch64"], "is_free_license": True}

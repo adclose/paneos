@@ -1,0 +1,5 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The shell for commands the person allowed in the assistant: an ordinary one, without the assistant's own settings and password
+export XDG_CONFIG_HOME=${PANEOS_CONFIG_HOME:-$HOME/.config} SHELL=${PANEOS_SHELL:-/bin/bash}
+unset "${!OPENCODE@}" "${!PANEOS_@}"; exec /bin/bash "$@"

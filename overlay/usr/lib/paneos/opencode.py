@@ -26,10 +26,16 @@ class Server:
         # whole disk, which keeps a processor core busy and takes over 1 GB of memory, so the assistant gets a small one of its own.
         os.makedirs(DATA, exist_ok=True)
         if not os.path.isdir(DATA + "/.git"): subprocess.run(["git", "init", "-q", DATA], capture_output=True)
+        # a settings folder of its own: the person's opencode plugins and permissions stay out of the assistant. It is marked as set up,
+        # because opencode would otherwise install its plugin kit there first and answer nothing while it does.
+        own = DATA + "-config"; d = own + "/opencode"; os.makedirs(d + "/node_modules", exist_ok=True); kit = {"dependencies": {"@opencode-ai/plugin": "*"}}
+        for f, x in (("package.json", kit), ("package-lock.json", {"lockfileVersion": 3, "packages": {"": kit}})):
+            with open(f"{d}/{f}", "w") as o: json.dump(x, o)
         extra = json.loads(os.environ.get("PANEOS_ASSISTANT_CONFIG", "{}")); L = local_models()
         if L: extra.setdefault("provider", {})["ollama"] = {"npm": "@ai-sdk/openai-compatible", "name": "On this computer", "options": {"baseURL": OLLAMA + "/v1"}, "models": {m: {"name": m} for m in L}}
         s = socket.socket(); s.bind(("127.0.0.1", 0)); self.port = s.getsockname()[1]; s.close()
         env = {k: v for k, v in os.environ.items() if not k.startswith("OPENCODE") or k in ("OPENCODE_API_KEY", "OPENCODE_MODELS_URL")} | {"OPENCODE_CONFIG": ETC + "/opencode.json", "OPENCODE_CONFIG_CONTENT": json.dumps(extra), "OPENCODE_SERVER_PASSWORD": self.key, "OPENCODE_DISABLE_PROJECT_CONFIG": "1",
+            "XDG_CONFIG_HOME": own, "PANEOS_CONFIG_HOME": os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "SHELL": "/usr/lib/paneos/shell/bash", "PANEOS_SHELL": os.environ.get("SHELL") or "/bin/bash",
             "OPENCODE_DISABLE_FFF": "1", "OPENCODE_EXPERIMENTAL_DISABLE_FILEWATCHER": "1"}
         libc = ctypes.CDLL(None)
         self.log = open(os.path.join(DATA, "opencode.log"), "w")
