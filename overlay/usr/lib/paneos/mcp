@@ -1,0 +1,27 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Offers system.py's actions to opencode (Model Context Protocol, over standard input and output)"""
+import json, sys, threading
+sys.path.insert(0, "/usr/lib/paneos")
+import system
+lock = threading.Lock(); out = sys.stdout; sys.stdout = sys.stderr
+
+def send(i, **k):
+    with lock: out.write(json.dumps({"jsonrpc": "2.0", "id": i, **k}) + "\n"); out.flush()
+
+def tool(i, p):
+    try: t, bad = json.dumps(system.call(p.get("name"), p.get("arguments")), ensure_ascii=False), False
+    except system.Problem as e: t, bad = str(e), True
+    except Exception as e: t, bad = f"{type(e).__name__}: {e}", True
+    send(i, result={"content": [{"type": "text", "text": t}], "isError": bad})
+
+for line in sys.stdin:
+    try: m = json.loads(line)
+    except ValueError: continue
+    i, w, p = m.get("id"), m.get("method"), m.get("params") or {}
+    if i is None: continue
+    if w == "initialize": send(i, result={"protocolVersion": p.get("protocolVersion", "2025-06-18"), "capabilities": {"tools": {}}, "serverInfo": {"name": "paneos", "version": "1.4"}})
+    elif w == "ping": send(i, result={})
+    elif w == "tools/list": send(i, result={"tools": [{"name": n, "description": a.about, "inputSchema": {"type": "object", "properties": a.args, "required": list(a.args), "additionalProperties": False}, "annotations": {"readOnlyHint": not a.change}} for n, a in system.ACTIONS.items()]})
+    elif w == "tools/call": threading.Thread(target=tool, args=(i, p)).start()
+    else: send(i, error={"code": -32601, "message": f"unknown method {w}"})

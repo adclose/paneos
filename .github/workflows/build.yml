@@ -1,4 +1,4 @@
-# Builds both ISOs (Intel/AMD and ARM) on every push. To publish: Actions > Build ISO > Run workflow, and enter a version such as v1.3.
+# Builds both ISOs (Intel/AMD and ARM) on every push. To publish: Actions > Build ISO > Run workflow, and enter a version such as v1.4.
 name: Build ISO
 on:
   push:
@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Release version to publish, such as v1.3 (empty: build only)'
+        description: 'Release version to publish, such as v1.4 (empty: build only)'
         required: false
         default: ''
 permissions:

@@ -12,12 +12,24 @@ A bare-bones Linux that looks like Windows 11, borrows the best of macOS, and us
 | `paneos-arm64.iso` | ARM: virtual machines on Apple silicon Macs (UTM, Parallels, VMware Fusion) and ARM computers that start from a standard UEFI USB stick. Not for Raspberry Pi or Snapdragon laptops, which need their own start-up files |
 
 
-Built on Ubuntu 26.04 LTS and XFCE, with no snaps. Comes with the Brave browser and two AI coding tools for the terminal: `opencode` and `claude`.
+Built on Ubuntu 26.04 LTS and XFCE, with no snaps. An **Assistant** finds apps, changes settings, updates and troubleshoots the computer in plain words. Also comes with the Brave browser and two AI coding tools for the terminal: `opencode` and `claude`.
 
 ## Try it
 - **Virtual machine:** 64-bit Linux guest, 2 CPUs, 4 GB RAM, attach the ISO. On an Apple silicon Mac use the ARM one, and choose "virtualize", not "emulate".
 - **USB stick:** write `paneos.iso` with Rufus (choose DD mode) or balenaEtcher. This erases the stick. Turn Secure Boot off, then boot from it.
 - **Install:** Start > Install PaneOS. **This erases the whole disk you choose.** There is no dual boot.
+
+## Assistant
+Win+C, or type a request in the Win+Space box: "find me a photo editor", "make the text bigger", "why is my computer slow?"
+
+![The Assistant installing an app](assistant.png)
+
+- **You approve every change.** Looking things up is automatic. Installing, changing a setting, running a command or reading a file waits for you to click Allow, on a card PaneOS writes from the real request, not from the AI's words. Settings can be undone with one click.
+- **Apps** come from [Flathub](https://flathub.org). **Updates** covers the system and apps; security fixes install by themselves each day. The Apps, Updates and Settings pages also work without AI.
+- **[opencode](https://opencode.ai) is the engine.** It starts with a free model that needs no account. Switch to your own Claude, OpenAI, Gemini or OpenRouter key, or to a model running on your computer with Ollama.
+- **Privacy:** with an online model, what you type and what the assistant looks up is sent to that AI service, and some free models may keep or learn from it. Nothing is sent before you click Get started. Passwords are asked for in separate windows and never reach the AI.
+
+AI makes mistakes. Read the card before you click Allow, above all for commands.
 
 ## What's in it
 | Windows-style | |
@@ -37,6 +49,7 @@ Built on Ubuntu 26.04 LTS and XFCE, with no snaps. Comes with the Brave browser 
 | Backup (Time Machine) | Start > Backup; choose a drive and schedule first |
 | Nearby sharing (AirDrop) | Ferry in RustyFiles: experimental, off by default, only between computers running RustyFiles |
 | Night light, do not disturb | Win+Space, then "night" or "disturb" |
+| Dark mode | Assistant > Settings, or ask for it |
 
 ![Window overview](overview.png)
 ![Search box](search.png)
@@ -59,6 +72,8 @@ They are computed, not filmed: `wallpapers/scenes.c` draws them and `wallpapers/
 ## Known limits
 - Tested in an emulator only, not yet on real hardware. Reports are welcome.
 - Secure Boot must be off.
+- PaneOS itself doesn't update in place yet: the Updates page tells you when a new version is out.
+- The free AI models are run by others and can be slow, limited or withdrawn.
 - Without a graphics card, as in most virtual machines, the moving wallpaper uses some processor time. Choose a still picture if it feels slow.
 - NVIDIA firmware is left out to save space, so newer cards may get basic graphics only.
 - RustyFiles for Linux is a beta. On some Intel graphics its text can show as white squares ([upstream issue](https://github.com/gelenmedya/rustyfiles/issues/4156)).
@@ -73,12 +88,13 @@ On Ubuntu 24.04 or later:
 
 On an ARM machine the same steps make `paneos-arm64.iso`: install `grub-efi-arm64-bin` instead of the two `grub-...` packages for PCs, and run `./rustyfiles.sh` first to build RustyFiles (needs Rust).
 
-Options go before `./image.sh`: `TZONE=Europe/London` changes the time zone (default America/Denver), `NO_BRAVE=1` leaves out Brave, `NO_PHOTOS=1` leaves out the photo wallpapers, `NO_APPS=1` leaves out Brave and opencode.
+Options go before `./image.sh`: `TZONE=Europe/London` changes the time zone (default America/Denver), `NO_BRAVE=1` leaves out Brave, `NO_PHOTOS=1` leaves out the photo wallpapers, `NO_APPS=1` leaves out Brave, opencode and the app store, so the Assistant has only its Settings and Updates pages.
 
 | To change | Edit |
 |---|---|
 | Installed packages | `packages.txt`, and `packages-amd64.txt` or `packages-arm64.txt` for one kind of processor |
 | Start menu, search, corners, installer | `overlay/usr/bin/` |
+| What the Assistant can do, and its instructions | `overlay/usr/lib/paneos/system.py`, `overlay/etc/paneos/assistant/` |
 | Taskbar style | `overlay/etc/skel/.config/gtk-3.0/gtk.css` |
 | RustyFiles defaults | `overlay/etc/skel/.config/rustyfiles/settings.toml` |
 

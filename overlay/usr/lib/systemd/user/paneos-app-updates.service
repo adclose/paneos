@@ -1,0 +1,9 @@
+[Unit]
+Description=Update apps from the store
+ConditionPathExists=!/run/live/medium
+ConditionPathExists=%h/.local/share/flatpak/repo
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/flatpak update --user -y --noninteractive
+Nice=15
+IOSchedulingClass=idle

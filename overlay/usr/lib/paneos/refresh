@@ -1,0 +1,6 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Refreshes the lists of available packages, at most every 10 minutes. Takes no options, so it needs no password.
+set -eu; export PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C.UTF-8; S=/run/paneos-refreshed
+[ "$(find $S -mmin -10 2>/dev/null)" ] && exit 0
+apt-get -qq -o DPkg::Lock::Timeout=120 update; : > $S

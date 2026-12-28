@@ -5,6 +5,7 @@
    <property name="&lt;Super&gt;space" type="string" value="paneos-search"/>
    <property name="&lt;Super&gt;Tab" type="string" value="xfdashboard --toggle"/>
    <property name="&lt;Super&gt;v" type="string" value="xfce4-popup-clipman"/>
+   <property name="&lt;Super&gt;c" type="string" value="paneos-assistant"/>
    <property name="&lt;Alt&gt;F1" type="string" value="paneos-start"/>
    <property name="&lt;Super&gt;e" type="string" value="rustyfiles"/>
    <property name="&lt;Super&gt;r" type="string" value="xfce4-appfinder --collapsed"/>
@@ -21,6 +22,7 @@
    <property name="&lt;Super&gt;space" type="string" value="paneos-search"/>
    <property name="&lt;Super&gt;Tab" type="string" value="xfdashboard --toggle"/>
    <property name="&lt;Super&gt;v" type="string" value="xfce4-popup-clipman"/>
+   <property name="&lt;Super&gt;c" type="string" value="paneos-assistant"/>
    <property name="&lt;Alt&gt;F1" type="string" value="paneos-start"/>
    <property name="&lt;Super&gt;e" type="string" value="rustyfiles"/>
    <property name="&lt;Super&gt;r" type="string" value="xfce4-appfinder --collapsed"/>

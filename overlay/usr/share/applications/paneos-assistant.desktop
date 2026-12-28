@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=Assistant
+Comment=Find apps, change settings, update and fix this computer in plain words
+Exec=paneos-assistant
+Icon=paneos-assistant
+StartupWMClass=paneos-assistant
+Categories=System;Settings;
+Keywords=store;software;install;apps;updates;ai;help;opencode;settings;
+Actions=apps;updates;
+[Desktop Action apps]
+Name=Apps
+Exec=paneos-assistant --apps
+[Desktop Action updates]
+Name=Updates
+Exec=paneos-assistant --updates

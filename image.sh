@@ -16,12 +16,12 @@ cp dpkg-excludes "$R/etc/dpkg/dpkg.cfg.d/90paneos"; rm -f "$R"/etc/dpkg/dpkg.cfg
 cp sources-$ARCH.list "$R/etc/apt/sources.list"
 cp -a themes/. "$R/usr/share/themes/"; cp -a icons/. "$R/usr/share/icons/"
 fi
-cp -rP --no-preserve=ownership overlay/. "$R/"; chmod 755 "$R"/usr/bin/paneos-* "$R"/usr/local/bin/*
+cp -rP --no-preserve=ownership overlay/. "$R/"; chmod 755 "$R"/usr/bin/paneos-* "$R"/usr/local/bin/* "$R"/usr/lib/paneos/{admin,refresh,mcp}; rm -rf "$R/usr/lib/paneos/__pycache__"
 mkdir -p "$R/usr/share/doc/paneos"; cp -r LICENSE THIRD-PARTY.md licenses "$R/usr/share/doc/paneos/"
 # rustyfiles package
 cp "$DEB" "$R/tmp/rf.deb"; chroot "$R" dpkg -i /tmp/rf.deb; rm "$R/tmp/rf.deb"
 # the blue RustyFiles icon in the icon themes comes before the package's own
-for t in Fluent Fluent-light Fluent-dark; do chroot "$R" gtk-update-icon-cache -qf /usr/share/icons/$t; done
+for t in Fluent Fluent-light Fluent-dark hicolor; do chroot "$R" gtk-update-icon-cache -qf /usr/share/icons/$t; done
 # photo wallpapers from Wikimedia Commons (NO_PHOTOS=1 leaves them out)
 if [ -z "$NO_PHOTOS" ]; then
   /usr/bin/python3 photos/fetch.py; B=$R/usr/share/backgrounds/paneos/photos; mkdir -p "$B" "$R/usr/share/paneos/photos/thumbs"
@@ -35,6 +35,11 @@ if [ -z "$NO_APPS" ] && [ ! -x "$R/usr/local/bin/opencode" ]; then
   curl -fsSL -o work/opencode.tgz "https://registry.npmjs.org/$OC/-/$OC-$OPENCODE.tgz"
   echo "$OPENCODE_SHA512  work/opencode.tgz" | sha512sum -c --quiet
   tar xzf work/opencode.tgz -C work package/bin/opencode; install -m755 work/package/bin/opencode "$R/usr/local/bin/opencode"; rm -rf work/package work/opencode.tgz
+fi
+# where the assistant's Apps page gets apps from; the file holds Flathub's address and signing key
+if [ -z "$NO_APPS" ] && [ ! -s "$R/usr/share/paneos/flathub.flatpakrepo" ]; then
+  mkdir -p "$R/usr/share/paneos"; curl -fsSL -o "$R/usr/share/paneos/flathub.flatpakrepo" https://dl.flathub.org/repo/flathub.flatpakrepo
+  grep -q '^Url=https://dl.flathub.org/repo/$' "$R/usr/share/paneos/flathub.flatpakrepo"; grep -q '^GPGKey=.\{100\}' "$R/usr/share/paneos/flathub.flatpakrepo"
 fi
 # Brave, from Brave's own signed package source, which also delivers its updates
 if [ -z "$NO_APPS$NO_BRAVE" ] && [ ! -x "$R/usr/bin/brave-browser" ]; then
@@ -51,12 +56,13 @@ for f in xfce4-file-manager xfce4-mail-reader xfce4-web-browser xfce4-terminal-e
   D="$R/usr/share/applications/$f.desktop"; [ -f "$D" ] && { grep -q ^NoDisplay= "$D" && sed -i 's/^NoDisplay=.*/NoDisplay=true/' "$D" || sed -i '0,/^\[Desktop Entry\]/s//&\nNoDisplay=true/' "$D"; }; done
 nm(){ [ -f "$R/usr/share/applications/$1.desktop" ] && sed -i "/^Name\[/d;/^GenericName/d;0,/^Name=.*/s//Name=$2/" "$R/usr/share/applications/$1.desktop" || true; }
 nm xfce4-terminal Terminal; nm org.xfce.mousepad Notepad; nm galculator Calculator; nm xfce4-taskmanager "Task Manager"; nm org.xfce.ristretto Photos; nm xfce4-screenshooter "Snipping Tool"; nm xfce-settings-manager Settings; nm xfce-display-settings Display; nm org.pulseaudio.pavucontrol Sound; nm nm-connection-editor "Network Connections"
-nm org.gnome.DejaDup Backup; nm mpv "Media Player"; nm brave-browser Brave; nm xfce4-appfinder "Search Apps"; nm xfce4-run Run
+nm org.gnome.DejaDup Backup; nm mpv "Media Player"; nm system-config-printer Printers; nm brave-browser Brave; nm xfce4-appfinder "Search Apps"; nm xfce4-run Run
 # identity
 cat > "$R/etc/os-release" <<X
 NAME="PaneOS"
-PRETTY_NAME="PaneOS 1.3 (based on Ubuntu 26.04 LTS)"
+PRETTY_NAME="PaneOS 1.4 (based on Ubuntu 26.04 LTS)"
 VERSION_ID="26.04"
+PANEOS_VERSION=1.4
 VERSION_CODENAME=resolute
 UBUNTU_CODENAME=resolute
 ID=paneos
@@ -77,7 +83,8 @@ chroot "$R" passwd -d user >/dev/null
 K="$R/home/user/.local/share/keyrings"; mkdir -p "$K"; printf '[keyring]\ndisplay-name=Default\nctime=0\nmtime=0\nlock-on-idle=false\nlock-after=false\n' > "$K/Default.keyring"; printf Default > "$K/default"
 chmod 700 "$K"; chmod 600 "$K"/*; chroot "$R" chown -R user:user /home/user/.local
 echo 'user ALL=(ALL) NOPASSWD:ALL' > "$R/etc/sudoers.d/live"; chmod 440 "$R/etc/sudoers.d/live"
-chroot "$R" systemctl -q enable lightdm NetworkManager systemd-resolved systemd-timesyncd || true
+chroot "$R" systemctl -q enable lightdm NetworkManager systemd-resolved systemd-timesyncd cups avahi-daemon unattended-upgrades || true
+chroot "$R" systemctl -q --global enable paneos-app-updates.timer
 chroot "$R" systemctl -q set-default graphical.target
 ln -sf /lib/systemd/system/lightdm.service "$R/etc/systemd/system/display-manager.service"
 chroot "$R" fc-cache -f; chroot "$R" update-desktop-database -q || true

@@ -2,14 +2,16 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """PaneOS Start menu. First run stays resident; running it again toggles the menu."""
 import sys, os, json, pwd, subprocess
+sys.path.insert(0, "/usr/lib/paneos")
+import look
 import gi
 gi.require_version("Gtk", "3.0"); gi.require_version("Gdk", "3.0"); gi.require_version("GdkX11", "3.0")
 from gi.repository import Gtk, Gdk, GdkX11, Gio, GLib, Pango
 
 BAR = 48
 RECENT = os.path.join(GLib.get_user_data_dir(), "paneos-start-recent.json")
-PINNED = ["rustyfiles", "brave-browser", "xfce4-terminal", "org.xfce.mousepad", "xfce-settings-manager", "paneos-wallpaper",
-          "galculator", "xfce4-taskmanager", "org.xfce.ristretto", "xfce4-screenshooter", "org.gnome.DejaDup", "xfce-display-settings",
+PINNED = ["paneos-assistant", "rustyfiles", "brave-browser", "xfce4-terminal", "org.xfce.mousepad", "xfce-settings-manager", "paneos-wallpaper",
+          "galculator", "xfce4-taskmanager", "org.xfce.ristretto", "org.gnome.DejaDup", "xfce-display-settings",
           "org.pulseaudio.pavucontrol", "paneos-install"]
 CSS = b"""
 window.start { background: transparent; }
@@ -47,7 +49,7 @@ class Start(Gtk.Application):
 
     # ---- construction
     def build(self):
-        p = Gtk.CssProvider(); p.load_from_data(CSS)
+        p = Gtk.CssProvider(); p.load_from_data(look.tint(CSS))
         Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), p, 900)
         w = self.win = Gtk.Window(title="Start", decorated=False, skip_taskbar_hint=True, skip_pager_hint=True, resizable=False)
         w.set_type_hint(Gdk.WindowTypeHint.UTILITY); w.set_keep_above(True); w.stick()

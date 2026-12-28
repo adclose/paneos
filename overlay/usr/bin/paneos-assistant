@@ -1,0 +1,493 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""PaneOS Assistant: ask for apps, settings, updates and fixes in plain words. opencode does the thinking; system.py does the work.
+paneos-assistant [--apps | --updates | --settings] [question]"""
+import hashlib, html, json, os, re, shutil, subprocess, sys, threading, time, urllib.parse, urllib.request, warnings
+warnings.simplefilter("ignore", DeprecationWarning); sys.path.insert(0, "/usr/lib/paneos")
+import gi
+for n, v in (("Gtk", "3.0"), ("Gdk", "3.0")): gi.require_version(n, v)
+from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango
+import opencode, system
+V, H = Gtk.Orientation.VERTICAL, Gtk.Orientation.HORIZONTAL; CACHE = os.path.expanduser("~/.cache/paneos/icons"); VERSION = "1.4"
+CSS = b"""
+.pa-side { background: alpha(@theme_fg_color, .04); padding: 12px 8px; }
+.pa-side button { background: none; border: none; box-shadow: none; border-radius: 7px; padding: 9px 12px; }
+.pa-side button:hover { background: alpha(@theme_fg_color, .07); }
+.pa-side button.on { background: alpha(@theme_fg_color, .10); font-weight: bold; }
+.pa-title { font-size: 26px; font-weight: bold; } .pa-h { font-size: 15px; font-weight: bold; } .pa-big { font-size: 20px; font-weight: bold; }
+.pa-dim { color: alpha(@theme_fg_color, .66); } .pa-small { font-size: 12px; }
+.pa-card { background: @theme_base_color; border: 1px solid alpha(@theme_fg_color, .12); border-radius: 11px; padding: 14px; }
+.pa-ask { border: 2px solid #0a78d4; }
+.pa-tile { background: @theme_base_color; border: 1px solid alpha(@theme_fg_color, .12); border-radius: 11px; padding: 14px; box-shadow: none; }
+.pa-tile:hover { border-color: #0a78d4; }
+.pa-you { background: #0067c0; border-radius: 15px 15px 3px 15px; padding: 9px 14px; } .pa-you label { color: #fff; }
+.pa-text { font-size: 15px; }
+.pa-input { background: @theme_base_color; border: 1px solid alpha(@theme_fg_color, .22); border-radius: 22px; padding: 4px 6px 4px 16px; }
+.pa-input entry { background: none; border: none; box-shadow: none; outline: none; font-size: 15px; min-height: 36px; }
+button.pa-go { background: #0067c0; color: #fff; border: none; border-radius: 7px; box-shadow: none; padding: 5px 16px; } button.pa-go label, button.pa-go image { color: #fff; } button.pa-go:hover { background: #0a78d4; } button.pa-go:disabled { background: alpha(@theme_fg_color, .16); }
+button.pa-send { border-radius: 18px; padding: 6px 10px; }
+.pa-code { font-family: "Cascadia Mono", monospace; font-size: 12px; background: alpha(@theme_fg_color, .07); border-radius: 6px; padding: 8px 10px; }
+.pa-ok { color: mix(@theme_fg_color, #16a34a, .75); } .pa-bad { color: mix(@theme_fg_color, #dc2626, .75); }
+"""
+IDEAS = [("system-software-install", "Find an app", "Find me a good free photo editor"), ("weather-clear-night", "Change the look", "Turn on dark mode and pick a calm wallpaper"),
+         ("utilities-system-monitor", "Check the computer", "Why is my computer slow?"), ("system-software-update", "Stay up to date", "Are there any updates?")]
+LOOKS = {"search_apps": "Searched the app store", "app_info": "Looked up an app", "list_apps": "Looked at your apps", "check_updates": "Checked for updates", "get_settings": "Looked at your settings", "list_wifi": "Looked for Wi-Fi networks", "system_status": "Checked the computer", "open_app": "Opened an app", "open_settings": "Opened settings", "recent_problems": "Read the error log"}
+KEYS = {"install_app": lambda a: "app-" + a.get("id", ""), "remove_app": lambda a: "app-" + a.get("id", ""), "install_package": lambda a: "package-" + a.get("name", ""), "install_updates": lambda a: "updates"}
+PROVIDERS = [("anthropic", "Claude (Anthropic)"), ("openai", "OpenAI"), ("google", "Google Gemini"), ("openrouter", "OpenRouter"), ("opencode", "OpenCode Console")]
+
+def cls(w, *names):
+    for n in names: w.get_style_context().add_class(n)
+    return w
+def box(o=V, gap=0, *kids, **k):
+    b = Gtk.Box(orientation=o, spacing=gap, **k)
+    for x in kids: b.pack_start(x, False, False, 0)
+    return b
+def label(t="", *names, wrap=True, **k):
+    l = Gtk.Label(label=t, xalign=0, wrap=wrap, wrap_mode=Pango.WrapMode.WORD_CHAR, **k); return cls(l, *names)
+def button(t, fn, *names, icon=None):
+    b = Gtk.Button()
+    if icon and t: b.add(box(H, 8, Gtk.Image.new_from_icon_name(icon, Gtk.IconSize.MENU), Gtk.Label(label=t)))
+    elif icon: b.add(Gtk.Image.new_from_icon_name(icon, Gtk.IconSize.MENU))
+    else: b.set_label(t)
+    b.connect("clicked", lambda *_: fn()); return cls(b, *names)
+def bg(work, done):
+    """work() on a thread, then done(result, error) in the window"""
+    def go():
+        try: r, e = work(), None
+        except (system.Problem, OSError) as x: r, e = None, str(x) or type(x).__name__
+        except Exception as x: r, e = None, f"{type(x).__name__}: {x}"
+        GLib.idle_add(lambda: done(r, e) and False)
+    threading.Thread(target=go, daemon=True).start()
+def clear(c):
+    for x in c.get_children(): c.remove(x)
+
+def markup(t):
+    """The little formatting an assistant uses, made safe for a label"""
+    out = []
+    for l in t.strip().split("\n"):
+        l = html.escape(l, quote=False); m = re.match(r"\s*#+\s+(.*)", l)
+        if m: l = f"<b>{m[1]}</b>"
+        l = re.sub(r"^(\s*)[-*]\s+", r"\1•  ", l); l = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", l); l = re.sub(r"`([^`]+)`", r"<tt>\1</tt>", l)
+        out.append(re.sub(r"\[([^\]]+)\]\((https?://[^)\s\"]+)\)", r'<a href="\2" title="\2">\1</a>', l))
+    s = "\n".join(out)
+    try: Pango.parse_markup(re.sub(r"</?a[^>]*>", "", s), -1, "\0"); return s
+    except GLib.Error: return html.escape(t)
+
+class Icon(Gtk.Image):
+    """An app's icon: a name from the icon theme, a file, or a picture from Flathub"""
+    def __init__(self, src, size=48):
+        super().__init__(pixel_size=size); self.set_from_icon_name("application-x-executable", Gtk.IconSize.DIALOG); self.px = size; self.set_size_request(size, size); self.set_valign(Gtk.Align.START)
+        if src.startswith("/"): self.show_file(src)
+        elif src.startswith("https://dl.flathub.org/"): bg(lambda: self.fetch(src), lambda f, e: f and self.show_file(f))
+        elif src and not src.startswith("http"): self.set_from_icon_name(src, Gtk.IconSize.DIALOG)
+    @staticmethod
+    def fetch(url):
+        f = os.path.join(CACHE, hashlib.sha256(url.encode()).hexdigest() + os.path.splitext(url)[1])
+        if not os.path.exists(f):
+            os.makedirs(CACHE, exist_ok=True)
+            with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "PaneOS"}), timeout=20) as r: b = r.read(3 << 20)
+            open(f + ".part", "wb").write(b); os.replace(f + ".part", f)
+        return f
+    def show_file(self, f):
+        try: self.set_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(f, self.px, self.px, True))
+        except GLib.Error: pass
+
+class Job(Gtk.Box):
+    """A line of text and a bar that follow a long job by its progress file"""
+    def __init__(self, key):
+        super().__init__(orientation=V, spacing=6); self.key = key; self.since = time.time(); self.l = label("Working…", "pa-dim", "pa-small"); self.bar = Gtk.ProgressBar(); self.pack_start(self.l, False, False, 0); self.pack_start(self.bar, False, False, 0); self.on = True; GLib.timeout_add(250, self.tick); self.show_all()
+    def tick(self):
+        if not self.on: return False
+        try:
+            d = json.load(open(os.path.join(system.RUN, re.sub(r"[^\w.-]", "_", self.key) + ".json")))
+            if d["time"] >= self.since - 1:
+                self.l.set_text(d["text"])
+                if d["part"] is not None: self.bar.set_fraction(min(1, d["part"])); return True
+        except (OSError, ValueError, KeyError): pass
+        self.bar.pulse(); return True
+    def end(self): self.on = False; self.destroy()
+
+class AppCard(Gtk.Box):
+    def __init__(self, win, a, wide=False):
+        super().__init__(orientation=V, spacing=8); cls(self, "pa-card"); self.win, self.a = win, a
+        n = label(a["name"], "pa-h", wrap=False, ellipsize=Pango.EllipsizeMode.END); by = a.get("developer") or ""; t = box(V, 2, n)
+        if by or "verified" in a: l = label((by or "Unknown publisher") + ("  ✓ Verified" if a.get("verified") else ", not verified"), "pa-dim", "pa-small", wrap=False, ellipsize=Pango.EllipsizeMode.END); l.set_tooltip_text("Published by its developer" if a.get("verified") else "Not published or checked by its developer"); t.pack_start(l, False, False, 0)
+        top = box(H, 12, Icon(a.get("icon") or "", 44)); top.pack_start(t, True, True, 0); self.pack_start(top, False, False, 0)
+        if a.get("summary"): s = label(a["summary"], "pa-small", lines=2, ellipsize=Pango.EllipsizeMode.END, max_width_chars=28); s.set_valign(Gtk.Align.START); self.pack_start(s, True, True, 0)
+        self.foot = box(V, 6); self.pack_end(self.foot, False, False, 0); self.state(a.get("installed", False)); self.show_all()
+    def state(self, there, note=""):
+        clear(self.foot); r = box(H, 6)
+        if there:
+            r.pack_start(button("Open", lambda: self.quick("open_app", {"name": self.a["id"]})), False, False, 0)
+            if self.a.get("removable", True): r.pack_start(button("Remove", lambda: self.job("remove_app")), False, False, 0)
+        else: r.pack_start(button("Install", lambda: self.job("install_app"), "pa-go"), False, False, 0)
+        self.foot.pack_start(r, False, False, 0)
+        if note: self.foot.pack_start(label(note, "pa-bad", "pa-small", max_width_chars=28), False, False, 0)
+        self.foot.show_all()
+    def quick(self, act, args): bg(lambda: system.call(act, args), lambda r, e: e and self.state(True, e))
+    def job(self, act):
+        clear(self.foot); j = Job("app-" + self.a["id"]); self.foot.pack_start(j, False, False, 0); was = act == "remove_app"
+        def done(r, e): j.end(); self.state(was if e else not was, e or "")
+        bg(lambda: system.call(act, {"id": self.a["id"]}), done)
+
+def grid(cards, n=3):
+    f = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True, column_spacing=10, row_spacing=10, min_children_per_line=1, max_children_per_line=n, valign=Gtk.Align.START)
+    for c in cards: f.add(c)
+    for c in f.get_children(): c.set_can_focus(False)
+    f.show_all(); return f
+
+def scroll(w, **k): s = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, **k); s.add(w); return s
+
+class Ask(Gtk.Box):
+    """The conversation"""
+    def __init__(self, win):
+        super().__init__(orientation=V); self.win = win; self.server = None; self.ready = False; self.session = None; self.model = None; self.busy = False; self.queue = None; self.reset()
+        self.feed = box(V, 14, margin=26, margin_start=40, margin_end=40); self.sc = scroll(self.feed); self.pack_start(self.sc, True, True, 0); self.stick = True
+        a = self.sc.get_vadjustment(); a.connect("changed", lambda a: self.stick and a.set_value(a.get_upper())); a.connect("value-changed", lambda a: setattr(self, "stick", a.get_value() + a.get_page_size() > a.get_upper() - 60))
+        self.entry = Gtk.Entry(placeholder_text="Ask for an app, a setting or help with a problem"); self.entry.connect("activate", lambda *_: self.submit()); self.send = button("", self.submit, "pa-go", "pa-send", icon="go-up-symbolic")
+        i = cls(box(H, 6, margin_start=40, margin_end=40, margin_bottom=8), "pa-input"); i.pack_start(self.entry, True, True, 0); i.pack_start(self.send, False, False, 0); i.set_margin_top(4); self.inp = i; self.pack_start(i, False, False, 0)
+        self.foot = label("", "pa-dim", "pa-small", halign=Gtk.Align.CENTER); self.foot.set_margin_bottom(12); self.pack_start(self.foot, False, False, 0); self.show_all(); self.home()
+
+    def reset(self): self.parts = {}; self.roles = {}; self.asks = {}; self.cards = {}; self.args = {}; self.wait = None; self.trust = False
+
+    def home(self):
+        clear(self.feed); self.reset(); ok = opencode.saved().get("agreed") and opencode.available(); self.inp.set_visible(bool(ok)); self.foot.set_visible(bool(ok))
+        if not opencode.available(): self.feed.pack_start(label("The assistant isn't part of this PaneOS build", "pa-title"), False, False, 0); self.feed.pack_start(label("Apps, Updates and Settings on the left work without it."), False, False, 0); self.feed.show_all(); return
+        if not ok: return self.welcome()
+        self.feed.pack_start(label("What would you like to do?", "pa-title", margin_top=30, margin_bottom=8), False, False, 0); T = []
+        for icon, t, q in IDEAS:
+            b = cls(Gtk.Button(), "pa-tile"); im = Gtk.Image.new_from_icon_name(icon, Gtk.IconSize.DND); im.set_pixel_size(32); im.set_halign(Gtk.Align.START); b.add(box(V, 6, im, label(t, "pa-h"), label(f"“{q}”", "pa-dim", max_width_chars=34))); b.connect("clicked", lambda _, q=q: self.ask(q)); T.append(b)
+        self.feed.pack_start(grid(T, 2), False, False, 0); self.feed.show_all(); self.status(); self.entry.grab_focus(); self.start()
+
+    def welcome(self):
+        c = cls(box(V, 14), "pa-card"); c.set_margin_top(20); im = Gtk.Image.new_from_icon_name("paneos-assistant", Gtk.IconSize.DIALOG); im.set_pixel_size(56); im.set_halign(Gtk.Align.START); c.pack_start(im, False, False, 0); c.pack_start(label("Run your computer in plain words", "pa-title"), False, False, 0)
+        for t in ("Ask for an app, a setting, an update or help with a problem.", "Nothing changes until you click Allow. You'll always see exactly what will be done.",
+                  "The thinking happens on the internet. What you type, and what the assistant looks up about this computer to answer you, is sent to an AI service.",): c.pack_start(label("•  " + t, "pa-text"), False, False, 0)
+        l = label("", "pa-text"); l.set_markup('•  It starts with a free model from <a href="https://opencode.ai/docs/zen">OpenCode</a>, with no account needed. Free models can have limits, and some may keep or learn from what you send. You can switch to your own account, or to a model on this computer, under AI.'); c.pack_start(l, False, False, 0)
+        go = button("Get started", self.agree, "pa-go"); c.pack_start(box(H, 8, go, button("Not now", lambda: self.win.show("apps"))), False, False, 0); self.feed.pack_start(c, False, False, 0); self.feed.show_all(); go.grab_focus()
+
+    def agree(self):
+        opencode.save(agreed=True); self.home(); q, self.queue = self.queue, None
+        if q: self.ask(q)
+
+    def status(self, t=None): self.foot.set_text(t or (f"{self.model[2]}{' (free)' if self.model and self.model[3] else ''} can make mistakes. Changes wait for you to allow them." if self.model else "Starting…"))
+
+    def start(self):
+        if self.server: return
+        s = self.server = opencode.Server(lambda e: GLib.idle_add(lambda: self.event(e) and False))
+        def go(): s.start(); return s.pick()
+        def done(m, e):
+            if self.server is not s: return
+            self.model = m; self.ready = not e
+            if e: self.server = None; self.status("The assistant couldn't start. " + e); self.idle(); return
+            self.status(None if m else "No AI model is available. Check the internet connection, or choose one under AI."); self.win.model_changed(); q, self.queue = self.queue, None
+            if q and m: self.deliver(q)
+            elif q: self.fail("No AI model is available right now. Check the internet connection, or choose one under AI on the left.")
+        bg(go, done)
+
+    def stop(self):
+        if self.server: self.server.stop(); self.server = None; self.ready = False; self.session = None
+    def restart(self): self.stop(); self.start()
+
+    # ---- asking
+    def submit(self):
+        if self.busy: return self.halt()
+        q = self.entry.get_text().strip()
+        if q: self.entry.set_text(""); self.ask(q)
+
+    def ask(self, q):
+        self.win.show("ask")
+        if not (opencode.saved().get("agreed") and opencode.available()): self.queue = q; return
+        if self.busy: return
+        if not self.cards.get("on"): clear(self.feed); self.cards["on"] = True
+        b = cls(box(V, 0, label(q, "pa-text", max_width_chars=56, selectable=True, can_focus=False)), "pa-you"); b.set_halign(Gtk.Align.END); self.add_row(b); self.stick = True
+        self.busy = True; self.send.get_child().set_from_icon_name("media-playback-stop-symbolic", Gtk.IconSize.MENU); self.think(); self.start()
+        if self.ready and self.model: self.deliver(q)
+        else: self.queue = q
+        if self.ready and not self.model: self.restart()
+
+    def add_row(self, w): self.feed.pack_start(w, False, False, 0); w.show_all(); return w
+    def think(self, t="Thinking…"):
+        if self.wait: self.wait.destroy()
+        s = Gtk.Spinner(); s.start(); self.wait = self.add_row(box(H, 8, s, label(t, "pa-dim")))
+    def unthink(self):
+        if self.wait: self.wait.destroy(); self.wait = None
+
+    def deliver(self, q):
+        s, m = self.server, self.model
+        def go():
+            if not self.session: self.session = s.api("POST", "/session", {"title": q[:60]})["id"]
+            s.api("POST", f"/session/{self.session}/prompt_async", {"agent": "paneos", "model": {"providerID": m[0], "modelID": m[1]}, "parts": [{"type": "text", "text": q}]})
+        bg(go, lambda r, e: e and self.fail(e))
+
+    def halt(self):
+        s, i = self.server, self.session
+        for p in list(self.asks): self.answer(p, "reject")
+        if s and i: bg(lambda: s.api("POST", f"/session/{i}/abort"), lambda r, e: None)
+        self.queue = None; self.idle()
+
+    def idle(self): self.busy = False; self.unthink(); self.send.get_child().set_from_icon_name("go-up-symbolic", Gtk.IconSize.MENU); self.entry.grab_focus()
+    def fail(self, t): self.unthink(); self.add_row(label(t, "pa-bad", selectable=True, can_focus=False)); self.idle()
+    def new(self):
+        if self.busy: self.halt()
+        self.session = None; self.home(); self.win.show("ask")
+
+    # ---- what opencode reports
+    def event(self, e):
+        t, p = e["type"], e.get("properties") or {}
+        if t == "paneos.stopped": self.server = None; self.ready = False; self.session = None; return self.fail("The assistant stopped. Ask again to restart it.") if self.busy else None
+        if p.get("sessionID") != self.session or not self.session: return
+        if t == "message.updated": self.roles[p["info"]["id"]] = p["info"]["role"]
+        elif t == "message.part.delta" and p.get("field") == "text" and p["partID"] in self.parts: self.write(p["partID"], self.parts[p["partID"]][1] + p["delta"])
+        elif t == "message.part.updated": self.part(p["part"])
+        elif t == "permission.asked": self.asks[p["id"]] = p; self.try_card(p)
+        elif t == "session.error":
+            x = p.get("error") or {}; m = (x.get("data") or {}).get("message") or x.get("name") or "Something went wrong."
+            if x.get("name") != "MessageAbortedError": self.fail(("This AI is busy or has reached its limit. Try again in a little while, or choose another under AI. " if re.search(r"rate|limit|quota|429|overload", m, re.I) else "The AI service reported a problem: ") + m[:300])
+        elif t == "session.status" and p["status"].get("type") == "retry": self.think("The AI service is busy. Trying again…")
+        elif t == "session.idle": self.idle()
+
+    def write(self, i, text):
+        l, _ = self.parts[i]; self.parts[i] = (l, text)
+        if text.strip(): self.unthink(); l.set_markup(markup(text)); l.show()
+
+    def part(self, p):
+        if self.roles.get(p["messageID"]) != "assistant": return
+        if p["type"] == "text":
+            if p["id"] not in self.parts: l = label("", "pa-text", selectable=True, can_focus=False); self.parts[p["id"]] = (l, ""); self.feed.pack_start(l, False, False, 0)
+            if p.get("text"): self.write(p["id"], p["text"])
+        elif p["type"] == "tool":
+            c, s = p["callID"], p["state"]; n = p["tool"].removeprefix("paneos_") if p["tool"].startswith("paneos_") else p["tool"]
+            if s["status"] != "pending": self.args[c] = (n, p["tool"].startswith("paneos_"), s.get("input") or {})
+            for a in list(self.asks.values()): self.try_card(a)
+            if s["status"] == "completed": self.finished(c, n, s.get("output") or "")
+            elif s["status"] == "error": self.finished(c, n, s.get("error") or "", True)
+            elif s["status"] == "running" and c not in self.cards and n in LOOKS: self.think({"search_apps": "Searching the app store…", "check_updates": "Checking for updates…"}.get(n, "Looking…"))
+
+    def finished(self, c, n, out, bad=False):
+        card = self.cards.get(c)
+        try: d = json.loads(out)
+        except ValueError: d = {}
+        if card: return card.finish(d if isinstance(d, dict) else {}, out, bad) or (self.busy and self.think())
+        if c in self.cards: return
+        self.cards[c] = None; self.unthink()
+        if not bad and n == "search_apps" and d.get("apps"): self.add_row(grid([AppCard(self.win, a) for a in d["apps"][:6]]))
+        elif n in LOOKS and not bad: self.add_row(label("✓  " + LOOKS[n], "pa-dim", "pa-small"))
+        if self.busy: self.think()
+
+    def try_card(self, a):
+        """Shows the approval card once the real request is known; until then there is nothing to approve"""
+        c = (a.get("tool") or {}).get("callID")
+        if a.get("shown") or c not in self.args: return
+        a["shown"] = True; self.unthink(); n, ours, args = self.args[c]; self.cards[c] = k = Approve(self, a, n, ours, args); self.add_row(k); self.stick = True
+        if self.trust and ours and n == "change_setting": k.reply("once")
+
+    def answer(self, pid, reply):
+        a = self.asks.pop(pid, None); s = self.server
+        if a and s: bg(lambda: s.api("POST", f"/permission/{pid}/reply", {"reply": reply}), lambda r, e: e and self.fail(e))
+
+class Approve(Gtk.Box):
+    """One request, in PaneOS's own words, with Allow and Don't allow"""
+    def __init__(self, ask, req, name, ours, args):
+        super().__init__(orientation=V, spacing=10); cls(self, "pa-card", "pa-ask"); self.ask, self.req, self.name, self.args, self.ours = ask, req, name, args, ours; self.said = None; self.jb = None
+        self.t = label("", "pa-h"); self.d = label("", "pa-dim"); self.top = box(H, 12); tx = box(V, 3, self.t, self.d); self.top.pack_start(tx, True, True, 0); self.pack_start(self.top, False, False, 0); self.foot = box(H, 8)
+        if ours: self.fill(system.describe(name, args, look_up=False), name not in ("install_app", "remove_app")); bg(lambda: system.describe(name, args), lambda d, e: self.said is None and self.fill(d or system.describe(name, args, look_up=False), True, True))
+        else:
+            what = {"bash": "Run this command?", "edit": "Change this file?", "write": "Change this file?", "read": "Read this file and send it to the AI?", "glob": "Look for files by name?", "grep": "Search inside your files?", "webfetch": "Open this web page?", "external_directory": "Work in this folder?"}.get(req["permission"], f"Allow {req['permission']}?")
+            detail = args.get("command") if req["permission"] == "bash" else "\n".join(req.get("patterns") or []) or json.dumps(args, ensure_ascii=False)
+            if req["permission"] == "edit": detail = (req.get("metadata") or {}).get("diff") or detail
+            self.fill({"title": what, "text": "Commands can change or delete anything you can. Allow it only if you understand it." if req["permission"] == "bash" else "", "yes": "Allow"}, True); l = cls(Gtk.Label(label=detail or "", xalign=0, selectable=True, can_focus=False, wrap=True, wrap_mode=Pango.WrapMode.CHAR), "pa-code"); self.pack_start(scroll(l, max_content_height=260, propagate_natural_height=True), False, False, 0)
+        self.pack_start(self.foot, False, False, 0)
+
+    def fill(self, d, ready, redo=False):
+        self.t.set_text(d["title"]); self.d.set_text(d.get("text", "")); self.d.set_visible(bool(d.get("text"))); self.d.set_no_show_all(not d.get("text"))
+        if d.get("icon") and len(self.top.get_children()) == 1: i = Icon(d["icon"], 48); self.top.pack_start(i, False, False, 0); self.top.reorder_child(i, 0); i.show()
+        clear(self.foot); y = button(d["yes"], lambda: self.reply("once"), "pa-go"); y.set_sensitive(ready); self.foot.pack_start(y, False, False, 0); self.foot.pack_start(button("Don't allow", lambda: self.reply("reject")), False, False, 0)
+        if self.ours and self.name == "change_setting": self.foot.pack_start(button("Allow settings changes in this chat", lambda: self.reply("chat")), False, False, 0)
+        if redo: self.foot.show_all()
+
+    def reply(self, r):
+        if r == "chat": self.ask.trust = True; r = "once"   # opencode's own "always" could outlast this chat
+        self.said = r; clear(self.foot); self.get_style_context().remove_class("pa-ask"); self.ask.answer(self.req["id"], r)
+        if r == "reject": self.foot.pack_start(label("Not done", "pa-dim"), False, False, 0)
+        elif self.ours and self.name in KEYS: self.jb = Job(KEYS[self.name](self.args)); self.foot.pack_start(self.jb, True, True, 0)
+        else: s = Gtk.Spinner(); s.start(); self.foot.pack_start(s, False, False, 0)
+        self.foot.show_all()
+
+    def finish(self, d, out, bad):
+        if self.jb: self.jb.end()
+        clear(self.foot); self.get_style_context().remove_class("pa-ask"); self.ask.asks.pop(self.req["id"], None)
+        if self.said == "reject" or self.said is None: t, k = "Not done", "pa-dim"
+        elif bad: t, k = "Didn't work: " + out[:400], "pa-bad"
+        else: t, k = "✓  " + str(d.get("done") or "Done"), "pa-ok"
+        l = label(t, k); self.foot.pack_start(l, True, True, 0)
+        if not bad and d.get("setting") and d.get("before") is not None and d["before"] != d.get("now"): self.foot.pack_start(button("Undo", lambda: self.undo(d)), False, False, 0)
+        self.foot.show_all()
+
+    def undo(self, d):
+        clear(self.foot); l = label("Changing back…", "pa-dim"); self.foot.pack_start(l, True, True, 0); self.foot.show_all()
+        bg(lambda: system.change_setting(d["setting"], d["before"]), lambda r, e: l.set_text(e or "Changed back"))
+
+class Page(Gtk.Box):
+    def __init__(self, title):
+        super().__init__(orientation=V); self.b = box(V, 14, margin=26, margin_start=40, margin_end=40); self.head = box(H, 10); self.head.pack_start(label(title, "pa-title", wrap=False), True, True, 0); self.b.pack_start(self.head, False, False, 0); self.pack_start(scroll(self.b), True, True, 0); self.body = box(V, 12); self.b.pack_start(self.body, False, False, 0)
+    def say(self, t, *names): clear(self.body); self.body.pack_start(label(t, *(names or ("pa-dim",))), False, False, 0); self.body.show_all()
+    def shown(self): pass
+
+class Apps(Page):
+    def __init__(self, win):
+        super().__init__("Apps"); self.win = win; self.turn = 0; self.find = Gtk.SearchEntry(placeholder_text="Search the app store", width_chars=30, valign=Gtk.Align.CENTER); self.find.connect("activate", lambda *_: self.search()); self.head.pack_start(self.find, False, False, 0)
+        self.tabs = Gtk.ComboBoxText(valign=Gtk.Align.CENTER)
+        for i, t in (("popular", "Popular"), ("trending", "Trending"), ("recently-added", "New"), ("mine", "On this computer")): self.tabs.append(i, t)
+        self.tabs.set_active_id("popular"); self.tabs.connect("changed", lambda *_: self.load()); self.head.pack_start(self.tabs, False, False, 0); self.fresh = False
+    def shown(self):
+        if not self.fresh: self.load()
+    def search(self):
+        q = self.find.get_text().strip()
+        if q: self.fill(lambda: system.search_apps(q)["apps"], f"Nothing in the store matches “{q}”.")
+    def load(self): k = self.tabs.get_active_id(); self.fill((lambda: system.list_apps()["apps"]) if k == "mine" else (lambda: system.collection(k)), "Nothing here yet.")
+    def fill(self, work, none):
+        self.turn += 1; n = self.turn; self.say("Loading…")
+        def done(r, e):
+            if n != self.turn: return
+            self.fresh = not e; self.say(e or none, "pa-bad" if e else "pa-dim")
+            if e: self.body.pack_start(button("Try again", self.load), False, False, 0); self.body.show_all()
+            if r: clear(self.body); self.body.pack_start(grid([AppCard(self.win, a | ({"installed": True} if "removable" in a else {})) for a in r], 4), False, False, 0); self.body.show_all()
+        bg(work, done)
+
+class Updates(Page):
+    def __init__(self, win): super().__init__("Updates"); self.done = False
+    def shown(self):
+        if not self.done: self.check()
+    def check(self):
+        self.done = True; self.say("Checking for updates…")
+        def work(): return system.check_updates() | {"new": system.new_release(VERSION)}
+        def show(r, e):
+            if e: self.done = False; self.say(e, "pa-bad"); self.body.pack_start(button("Try again", self.check), False, False, 0); return self.body.show_all()
+            clear(self.body); n = len(r["system"]) + len(r["apps"]); c = cls(box(V, 8), "pa-card")
+            c.pack_start(label("Restart to finish updating" if r["restart_needed"] else f"{n} update{'s' * (n != 1)} ready" if n else "You're up to date" if not r["problems"] else "Couldn't check everything", "pa-big"), False, False, 0)
+            c.pack_start(label("Security fixes install by themselves each day. Apps update daily too.", "pa-dim"), False, False, 0); b = box(H, 8); self.foot = b
+            if n: b.pack_start(button("Install all", self.install, "pa-go"), False, False, 0)
+            if r["restart_needed"]: b.pack_start(button("Restart now", lambda: system.power("restart"), "pa-go"), False, False, 0)
+            b.pack_start(button("Check again", self.check), False, False, 0); c.pack_start(b, False, False, 0); self.body.pack_start(c, False, False, 0)
+            for x in r["problems"]: self.body.pack_start(label(x, "pa-bad"), False, False, 0)
+            if r["new"]: l = label(""); l.set_markup(f'PaneOS {html.escape(r["new"][0])} is out. <a href="{html.escape(r["new"][1])}">See what\'s new</a>'); self.body.pack_start(cls(box(V, 0, l), "pa-card"), False, False, 0)
+            if n: x = Gtk.Expander(label="What will be updated"); x.add(label("\n".join([a["name"] for a in r["apps"]] + [f"{p['package']} {p['version']}" for p in r["system"]]), "pa-dim", "pa-small", margin=8)); self.body.pack_start(x, False, False, 0)
+            self.body.show_all()
+        bg(work, show)
+    def install(self):
+        clear(self.foot); j = Job("updates"); self.foot.pack_start(j, True, True, 0)
+        def done(r, e): j.end(); self.check() if not e else (self.foot.pack_start(label(e, "pa-bad"), True, True, 0), self.foot.show_all())
+        bg(system.install_updates, done)
+
+class Settings(Page):
+    def __init__(self, win): super().__init__("Settings"); self.win = win; self.say("Loading…")
+    def shown(self):
+        def work():
+            out = {}
+            for k, s in system.SETTINGS.items():
+                try:
+                    if s.there(): out[k] = s.get()
+                except (system.Problem, OSError, ValueError): pass
+            return out
+        bg(work, self.fill)
+    def fill(self, now, e):
+        if e: return self.say(e, "pa-bad")
+        clear(self.body); groups = {}
+        for k, v in now.items(): groups.setdefault(system.SETTINGS[k].group, []).append((k, v))
+        for g, rows in groups.items():
+            self.body.pack_start(label(g, "pa-h"), False, False, 0); c = cls(box(V, 10), "pa-card"); self.body.pack_start(c, False, False, 0)
+            for k, v in rows: c.pack_start(self.row(k, system.SETTINGS[k], v), False, False, 0)
+        self.body.pack_start(label("More settings", "pa-h"), False, False, 0); T = [button(p.capitalize(), lambda p=p: system.open_settings(p)) for p, c in system.PAGES.items() if shutil.which(c)]; self.body.pack_start(grid(T, 4), False, False, 0); self.body.show_all()
+    def row(self, k, s, v):
+        note = label(s.note if s.kind != "choice" or k != "wallpaper" else "", "pa-dim", "pa-small"); t = box(V, 1, label(s.label)); r = box(H, 12); r.pack_start(t, True, True, 0)
+        if note.get_text(): t.pack_start(note, False, False, 0)
+        err = label("", "pa-bad", "pa-small", no_show_all=True); t.pack_start(err, False, False, 0)
+        def put(new, back=lambda: None):
+            def done(r, e):
+                err.set_text(e or ""); err.set_visible(bool(e))
+                if e: back()
+            bg(lambda: system.change_setting(k, new), done)
+        if s.kind == "bool":
+            w = Gtk.Switch(active=v, valign=Gtk.Align.CENTER); quiet = [False]
+            def flip(w, *_):
+                if not quiet[0]: put(w.get_active(), back)
+            def back(): quiet[0] = True; w.set_active(not w.get_active()); quiet[0] = False
+            w.connect("notify::active", flip)
+        elif s.kind == "number":
+            w = Gtk.Scale.new_with_range(H, s.low, s.high, s.step); w.set_value(v); w.set_size_request(230, -1); w.set_value_pos(Gtk.PositionType.LEFT); w.connect("format-value", lambda _, x: f"{x:.0f}{s.unit}"); timer = [0]
+            def later(w):
+                if timer[0]: GLib.source_remove(timer[0])
+                timer[0] = GLib.timeout_add(250, lambda: (timer.__setitem__(0, 0), put(round(w.get_value() / s.step) * s.step if w.get_value() < s.high else s.high)) and False)
+            w.connect("value-changed", later)
+        elif k == "wallpaper": w = button("Choose…", lambda: system.open_settings("wallpaper"))
+        else:
+            w = box(H, 6); en = Gtk.Entry(text=str(v), width_chars=20); w.pack_start(en, False, False, 0)
+            if k == "time_zone":
+                m = Gtk.ListStore(str); comp = Gtk.EntryCompletion(model=m, text_column=0, minimum_key_length=2); comp.set_match_func(lambda c, q, i: q.replace(" ", "_") in (m[i][0] or "").lower()); en.set_completion(comp); bg(system.zones, lambda z, e: [m.append([x]) for x in z or []] and None)
+            sv = button("Save", lambda: put(en.get_text())); en.connect("activate", lambda *_: put(en.get_text())); w.pack_start(sv, False, False, 0)
+        r.pack_end(w, False, False, 0); return r
+
+class AI(Page):
+    """Which AI does the thinking"""
+    def __init__(self, win): super().__init__("AI"); self.win = win
+    def shown(self):
+        a = self.win.ask
+        if not opencode.saved().get("agreed") or not opencode.available(): return self.say("Set up the assistant first, under Ask.")
+        if not a.ready: self.say("Starting…"); a.start(); GLib.timeout_add(700, lambda: self.win.now == "ai" and self.shown() and False); return
+        self.say("Loading…"); bg(a.server.models, self.fill)
+    def fill(self, L, e):
+        if e: return self.say(e, "pa-bad")
+        clear(self.body); a = self.win.ask; cur = a.model[:2] if a.model else None; first = None; groups = {}
+        for m in L: groups.setdefault("Free, no account needed" if m[3] else "On this computer" if m[0] == "ollama" else m[4], []).append(m)
+        if not L: self.body.pack_start(label("No AI model is available. Check the internet connection, or add an account below.", "pa-bad"), False, False, 0)
+        for g, ms in sorted(groups.items(), key=lambda x: x[0] != "On this computer"):
+            self.body.pack_start(label(g, "pa-h"), False, False, 0); c = cls(box(V, 6), "pa-card"); self.body.pack_start(c if len(ms) < 9 else scroll(c, max_content_height=280, propagate_natural_height=True), False, False, 0)
+            if g.startswith("Free"): l = label("", "pa-dim", "pa-small"); l.set_markup('Run by OpenCode. Offers change often, and some models may keep or learn from what you send: <a href="https://opencode.ai/docs/zen#privacy">see which</a>.'); c.pack_start(l, False, False, 0)
+            if g == "On this computer": c.pack_start(label("Private: nothing leaves this computer. Small models make more mistakes.", "pa-dim", "pa-small"), False, False, 0)
+            for m in ms:
+                r = Gtk.RadioButton.new_with_label_from_widget(first, m[2]); first = first or r; r.set_active(m[:2] == cur); r.connect("toggled", lambda r, m=m: r.get_active() and self.choose(m)); c.pack_start(r, False, False, 0)
+        self.body.pack_start(label("Use your own account", "pa-h"), False, False, 0); c = cls(box(V, 8), "pa-card"); self.body.pack_start(c, False, False, 0); p = Gtk.ComboBoxText()
+        for i, t in PROVIDERS: p.append(i, t)
+        p.set_active(0); k = Gtk.Entry(placeholder_text="API key", visibility=False, hexpand=True); msg = label("", "pa-small"); c.pack_start(label("Paste an API key from your account with one of these companies. They charge for use. The key is stored only on this computer.", "pa-dim", "pa-small"), False, False, 0)
+        def add():
+            key, prov = k.get_text().strip(), p.get_active_id()
+            if not key: return
+            k.set_text(""); s = a.server
+            def work(): s.api("PUT", f"/auth/{prov}", {"type": "api", "key": key}); s.api("POST", "/instance/dispose")
+            bg(work, lambda r, e: msg.set_text(e) if e else (a.restart(), self.shown()))
+        r = box(H, 8, p); r.pack_start(k, True, True, 0); r.pack_start(button("Add", add, "pa-go"), False, False, 0); c.pack_start(r, False, False, 0); c.pack_start(msg, False, False, 0)
+        c.pack_start(box(H, 0, button("More ways to sign in…", lambda: subprocess.Popen(["xfce4-terminal", "--title", "Sign in to an AI service", "-x", "opencode", "auth", "login"], start_new_session=True))), False, False, 0)
+        self.body.pack_start(label("To keep everything on this computer, install Ollama and download a model that supports tools. It will appear here.", "pa-dim", "pa-small"), False, False, 0); self.body.show_all()
+    def choose(self, m): opencode.save(model=[m[0], m[1]]); self.win.ask.model = m; self.win.ask.status(); self.win.model_changed()
+
+class Win(Gtk.ApplicationWindow):
+    def __init__(self, app):
+        super().__init__(application=app, title="Assistant", icon_name="paneos-assistant"); self.set_default_size(1000, 680); self.set_position(Gtk.WindowPosition.CENTER); self.now = None
+        p = Gtk.CssProvider(); p.load_from_data(CSS); Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), p, 900)
+        self.stack = Gtk.Stack(); self.ask = Ask(self); self.pages = {"ask": self.ask, "apps": Apps(self), "updates": Updates(self), "settings": Settings(self), "ai": AI(self)}
+        for k, w in self.pages.items(): self.stack.add_named(w, k)
+        s = cls(box(V, 3), "pa-side"); s.set_size_request(190, -1); self.nav = {}; new = button("New chat", self.ask.new, icon="list-add-symbolic"); new.set_margin_bottom(8); s.pack_start(new, False, False, 0)
+        for k, t, i in (("ask", "Ask", "user-available-symbolic"), ("apps", "Apps", "view-app-grid-symbolic"), ("updates", "Updates", "emblem-synchronizing-symbolic"), ("settings", "Settings", "emblem-system-symbolic")): b = self.nav[k] = button(t, lambda k=k: self.show(k), icon=i); s.pack_start(b, False, False, 0)
+        self.nav["ai"] = b = Gtk.Button(); self.ai = label("Choose an AI", "pa-small", wrap=False, ellipsize=Pango.EllipsizeMode.END, max_width_chars=18); b.add(box(V, 1, label("AI", wrap=False), self.ai)); b.connect("clicked", lambda *_: self.show("ai")); s.pack_end(b, False, False, 0)
+        for b in [new, *self.nav.values()]: b.get_child().set_halign(Gtk.Align.START)
+        r = box(H, 0, s); r.pack_start(self.stack, True, True, 0); self.add(r); self.connect("destroy", lambda *_: self.ask.stop()); self.connect("key-press-event", self.key); r.show_all(); self.ask.home()
+    def key(self, _, e):
+        if e.keyval == Gdk.KEY_n and e.state & Gdk.ModifierType.CONTROL_MASK: self.ask.new(); return True
+    def model_changed(self): m = self.ask.model; self.ai.set_text(m[2] if m else "Choose an AI")
+    def show(self, k=None):
+        if k is None: return Gtk.ApplicationWindow.show(self)
+        self.stack.set_visible_child_name(k); old, self.now = self.now, k
+        for n, b in self.nav.items(): (b.get_style_context().add_class if n == k else b.get_style_context().remove_class)("on")
+        if k != "ask" and old != k: self.pages[k].shown()
+
+class App(Gtk.Application):
+    def __init__(self): super().__init__(application_id="org.paneos.Assistant", flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE); self.w = None
+    def do_command_line(self, cl):
+        a = cl.get_arguments()[1:]; asked = a[a.index("--") + 1:] if "--" in a else [x for x in a if not x.startswith("--")]; page = next((x[2:] for x in a if x in ("--apps", "--updates", "--settings", "--ai")), "ask"); q = " ".join(asked).strip()
+        if not self.w: self.w = Win(self); self.w.connect("destroy", lambda *_: setattr(self, "w", None))
+        self.w.show(page if not q else "ask"); self.w.show(); self.w.present_with_time(Gdk.CURRENT_TIME)
+        if q: self.w.ask.ask(q)
+        return 0
+
+if __name__ == "__main__": sys.exit(App().run(sys.argv))

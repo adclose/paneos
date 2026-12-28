@@ -1,7 +1,7 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Boots the ISO in a virtual machine and takes pictures: boot-test-1*.jpg (desktop), boot-test-2*.jpg (Brave),
-# boot-test-3*.jpg (the wallpaper picker).
+# boot-test-3*.jpg (the wallpaper picker), boot-test-4*.jpg and 5 (the assistant, asked for dark mode).
 # Uses KVM where there is one; without it (GitHub's ARM machines) everything is emulated and takes several minutes.
 set -e; cd "$(dirname "$0")/.."; S=$(mktemp -d); ARCH=$(dpkg --print-architecture); [ $ARCH = amd64 ] && SUF= || SUF=-$ARCH
 if [ -w /dev/kvm ]; then A=(-accel kvm -cpu host); W=25; else A=(-accel tcg,thread=multi -cpu max); W=300; [ $ARCH = arm64 ] && A=(-accel tcg,thread=multi -cpu max,pauth-impdef=on); fi
@@ -21,4 +21,6 @@ show(){ [ -z "$GITHUB_ACTIONS" ] || { echo "::group::picture $1"; convert "boot-
 sleep 40; for i in $(seq 100); do shot 1; busy 1 && break; sleep 10; done; sleep $((W + 10)); shot 1; show 1; busy 1 || { echo "the desktop didn't appear"; exit 1; }
 m "sendkey meta_l-spc"; sleep $((W / 10)); for k in b r a v e; do m "sendkey $k"; done; sleep $((W / 10)); m "sendkey ret"; sleep $W; shot 2; show 2; busy 2 || { echo "picture 2 looks blank"; exit 1; }
 m "sendkey alt-f4"; sleep $((W / 5)); m "sendkey meta_l-spc"; sleep $((W / 10)); for k in w a l l p a p e r; do m "sendkey $k"; done; sleep $((W / 10)); m "sendkey ret"; sleep $((W / 2)); shot 3; show 3
+m "sendkey alt-f4"; sleep $((W / 5)); m "sendkey meta_l-c"; sleep $((W / 2)); shot 4; show 4
+m "sendkey ret"; sleep $((W / 2)); for k in t u r n spc o n spc d a r k spc m o d e; do m "sendkey $k"; done; sleep 2; m "sendkey ret"; sleep $((W / 2 + 30)); shot 5; show 5
 echo "boot: ok"

@@ -3,6 +3,8 @@
 """PaneOS Search: one box for apps, files, sums, unit conversions and quick actions (Win+Space).
 First run stays resident; running it again toggles the box."""
 import sys, os, ast, operator, re, subprocess, threading
+sys.path.insert(0, "/usr/lib/paneos")
+import look
 import gi
 for n, v in (("Gtk", "3.0"), ("Gdk", "3.0"), ("GdkX11", "3.0")): gi.require_version(n, v)
 from gi.repository import Gtk, Gdk, GdkX11, Gio, GLib, Pango
@@ -89,13 +91,13 @@ class Search(Gtk.Application):
         return 0
 
     def build(self):
-        p = Gtk.CssProvider(); p.load_from_data(CSS); Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), p, 900)
+        p = Gtk.CssProvider(); p.load_from_data(look.tint(CSS)); Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), p, 900)
         w = self.win = Gtk.Window(title="Search", decorated=False, skip_taskbar_hint=True, skip_pager_hint=True, resizable=False)
         w.set_type_hint(Gdk.WindowTypeHint.UTILITY); w.set_keep_above(True); w.stick(); w.set_app_paintable(True)
         w.get_style_context().add_class("spot"); v = w.get_screen().get_rgba_visual()
         if v: w.set_visual(v)
         b = Gtk.Box(orientation=Gtk.Orientation.VERTICAL); b.get_style_context().add_class("box"); w.add(b); b.set_size_request(620, -1)
-        self.entry = Gtk.Entry(placeholder_text="Search apps, files, sums and actions")
+        self.entry = Gtk.Entry(placeholder_text="Search, or ask for anything")
         self.entry.set_icon_from_icon_name(Gtk.EntryIconPosition.PRIMARY, "system-search-symbolic"); b.pack_start(self.entry, False, False, 0)
         self.list = Gtk.ListBox(); b.pack_start(self.list, False, False, 0)
         self.hint = Gtk.Label(xalign=0); self.hint.get_style_context().add_class("hint"); b.pack_start(self.hint, False, False, 0)
@@ -146,7 +148,9 @@ class Search(Gtk.Application):
             p = os.path.join(d, n)
             icon = "folder" if is_dir else Gio.content_type_get_icon(Gio.content_type_guess(n, None)[0])
             found.append(Item(n, d.replace(HOME, "~", 1), icon, lambda p=p: self.open(p), lambda p=p: subprocess.Popen(["rustyfiles", "--select", p], start_new_session=True)))
-        return found[:9]
+        found = found[:9]
+        if len(q) > 2: s = text.strip(); found = found[:8] + [Item(f"Ask the assistant: “{s}”", "Apps, settings, updates and fixes", "paneos-assistant", lambda s=s: subprocess.Popen(["paneos-assistant", "--", s], start_new_session=True))]
+        return found
 
     def update(self):
         for r in self.list.get_children(): r.destroy()

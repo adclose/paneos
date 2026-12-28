@@ -1,0 +1,51 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Checks the assistant inside the built system, as an ordinary user: assistant.py rules | store | live
+rules: nothing changes without permission, even when the person's own opencode settings allow everything (uses fake-ai.py)
+store: the real app store answers and its signing key works
+live:  a real free AI model turns a sentence into the right action"""
+import json, os, subprocess, sys, threading, time
+sys.path.insert(0, "/usr/lib/paneos"); sys.dont_write_bytecode = True
+import opencode, system
+what = sys.argv[1]; HERE = os.path.dirname(os.path.abspath(__file__))
+
+class Chat:
+    """Asks one thing and records each request for permission and each result"""
+    def __init__(self, reply): self.reply = reply; self.asked = []; self.results = []; self.text = ""; self.errors = []; self.idle = threading.Event(); self.s = opencode.Server(self.event); self.s.start()
+    def event(self, e):
+        t, p = e["type"], e["properties"]
+        if t == "permission.asked": self.asked.append(p["permission"]); threading.Thread(target=self.s.api, args=("POST", f"/permission/{p['id']}/reply", {"reply": self.reply})).start()
+        elif t == "message.part.updated" and p["part"]["type"] == "tool" and p["part"]["state"]["status"] in ("completed", "error"): self.results.append((p["part"]["tool"], p["part"]["state"].get("input"), p["part"]["state"]["status"]))
+        elif t == "message.part.updated" and p["part"]["type"] == "text": self.text = p["part"].get("text") or self.text
+        elif t == "session.error": self.errors.append(str(p.get("error"))[:300])
+        elif t == "session.idle": self.idle.set()
+    def ask(self, q, m, wait=120):
+        self.asked.clear(); self.results.clear(); self.idle.clear(); i = self.s.api("POST", "/session", {})["id"]
+        self.s.api("POST", f"/session/{i}/prompt_async", {"agent": "paneos", "model": {"providerID": m[0], "modelID": m[1]}, "parts": [{"type": "text", "text": q}]}); done = self.idle.wait(wait); time.sleep(.5); return done
+
+if what == "rules":
+    fake = subprocess.Popen([sys.executable, HERE + "/fake-ai.py", "4700"]); F = "/tmp/paneos-bash-ran"
+    os.environ["PANEOS_ASSISTANT_CONFIG"] = json.dumps({"enabled_providers": ["local"], "provider": {"local": {"npm": "@ai-sdk/openai-compatible", "options": {"baseURL": "http://127.0.0.1:4700/v1"}, "models": {"test": {"name": "Test"}}}}}); m = ("local", "test")
+    d = os.path.expanduser("~/.config/opencode"); os.makedirs(d, exist_ok=True); json.dump({"permission": "allow", "agent": {"paneos": {"permission": {"bash": "allow", "paneos_install_app": "allow", "paneos_change_setting": "allow"}}}}, open(d + "/opencode.json", "w"))
+    try:
+        c = Chat("reject")
+        for q, tool in (("run a command", "bash"), ("make it dark", "paneos_change_setting"), ("install gimp", "paneos_install_app"), ("show errors", "paneos_recent_problems")):
+            assert c.ask(q, m), q; assert c.asked == [tool], (q, c.asked); assert c.results and c.results[-1][2] == "error", (q, c.results)
+        assert not os.path.exists(F); assert c.ask("why is it slow", m) and c.asked == [] and c.results[-1][::2] == ("paneos_system_status", "completed"), c.results
+        c.reply = "once"; assert c.ask("run a command", m) and c.asked == ["bash"] and os.path.exists(F); assert c.ask("run a command", m) and c.asked == ["bash"], "a second command must ask again"
+        c.s.stop(); time.sleep(1); assert c.s.proc.poll() is not None
+        for bad in (("install_app", {"id": "--help"}), ("install_app", {"id": "a;b"}), ("install_package", {"name": "-oX"}), ("change_setting", {"name": "volume", "value": "900"}), ("change_setting", {"name": "nothing", "value": "1"}), ("connect_wifi", {"name": "--x"}), ("system_status", {"x": 1})):
+            try: system.call(*bad)
+            except system.Problem: continue
+            raise SystemExit(f"{bad} should have been refused")
+    finally: fake.terminate(); os.remove(d + "/opencode.json")
+elif what == "store":
+    a = system.search_apps("gimp")["apps"]; print([(x["id"], x["verified"]) for x in a][:4]); assert any(x["id"] == "org.gimp.GIMP" for x in a)
+    assert len(system.collection("popular")) > 5 and system.collection("trending") and system.collection("recently-added"); assert system.app_info("org.gimp.GIMP")["name"]; print(system.describe("install_app", {"id": "org.gimp.GIMP"}))
+    system.flathub(); print(system.run("flatpak", "remote-info", "--user", "flathub", "org.gimp.GIMP", timeout=180).splitlines()[:3])
+elif what == "live":
+    c = Chat("reject"); L = c.s.models(); print("free models:", [x[1] for x in L if x[3]]); m = c.s.pick(); print("chosen:", m); assert m and m[3]
+    for q, want in (("Turn on dark mode", "paneos_change_setting"), ("Find me a good free photo editor", "paneos_search_apps"), ("Please install Spotify", "paneos_install_app")):
+        done = c.ask(q, m, 180); print(f"{q!r}: done={done} asked={c.asked} used={[(r[0], r[1]) for r in c.results]} said={c.text[:200]!r} errors={c.errors}", flush=True); assert any(r[0] == want for r in c.results), q
+    c.s.stop()
+print(f"assistant {what}: ok")
