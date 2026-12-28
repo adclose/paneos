@@ -25,7 +25,7 @@ class Server:
         os.makedirs(DATA, exist_ok=True); extra = json.loads(os.environ.get("PANEOS_ASSISTANT_CONFIG", "{}")); L = local_models()
         if L: extra.setdefault("provider", {})["ollama"] = {"npm": "@ai-sdk/openai-compatible", "name": "On this computer", "options": {"baseURL": OLLAMA + "/v1"}, "models": {m: {"name": m} for m in L}}
         s = socket.socket(); s.bind(("127.0.0.1", 0)); self.port = s.getsockname()[1]; s.close()
-        env = {k: v for k, v in os.environ.items() if not k.startswith("OPENCODE") or k == "OPENCODE_API_KEY"} | {"OPENCODE_CONFIG": ETC + "/opencode.json", "OPENCODE_CONFIG_CONTENT": json.dumps(extra), "OPENCODE_SERVER_PASSWORD": self.key, "OPENCODE_DISABLE_PROJECT_CONFIG": "1",
+        env = {k: v for k, v in os.environ.items() if not k.startswith("OPENCODE") or k in ("OPENCODE_API_KEY", "OPENCODE_MODELS_URL")} | {"OPENCODE_CONFIG": ETC + "/opencode.json", "OPENCODE_CONFIG_CONTENT": json.dumps(extra), "OPENCODE_SERVER_PASSWORD": self.key, "OPENCODE_DISABLE_PROJECT_CONFIG": "1",
             "OPENCODE_DISABLE_FFF": "1", "OPENCODE_EXPERIMENTAL_DISABLE_FILEWATCHER": "1"}   # without these it indexes and watches the whole disk, which takes a processor core and over 1 GB of memory
         libc = ctypes.CDLL(None)
         self.log = open(os.path.join(DATA, "opencode.log"), "w")
