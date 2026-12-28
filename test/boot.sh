@@ -22,5 +22,5 @@ sleep 40; for i in $(seq 100); do shot 1; busy 1 && break; sleep 10; done; sleep
 m "sendkey meta_l-spc"; sleep $((W / 10)); for k in b r a v e; do m "sendkey $k"; done; sleep $((W / 10)); m "sendkey ret"; sleep $W; shot 2; show 2; busy 2 || { echo "picture 2 looks blank"; exit 1; }
 m "sendkey alt-f4"; sleep $((W / 5)); m "sendkey meta_l-spc"; sleep $((W / 10)); for k in w a l l p a p e r; do m "sendkey $k"; done; sleep $((W / 10)); m "sendkey ret"; sleep $((W / 2)); shot 3; show 3
 m "sendkey alt-f4"; sleep $((W / 5)); m "sendkey meta_l-c"; sleep $((W / 2)); shot 4; show 4
-m "sendkey ret"; sleep $((W / 2)); for k in t u r n spc o n spc d a r k spc m o d e; do m "sendkey $k"; done; sleep 2; m "sendkey ret"; sleep $((W / 2 + 30)); shot 5; show 5
+m "sendkey ret"; sleep $((W / 2)); for k in t u r n spc o n spc d a r k spc m o d e; do m "sendkey $k"; done; sleep 2; m "sendkey ret"; sleep $((W / 2 + 60)); shot 5; show 5
 echo "boot: ok"

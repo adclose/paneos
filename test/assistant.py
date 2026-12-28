@@ -7,6 +7,8 @@ live:  a real free AI model turns a sentence into the right action"""
 import json, os, subprocess, sys, threading, time
 sys.path.insert(0, "/usr/lib/paneos"); sys.dont_write_bytecode = True
 import opencode, system
+def log(*a): sys.__excepthook__(*a); print("".join(open(opencode.DATA + "/opencode.log").readlines()[-40:])) if os.path.exists(opencode.DATA + "/opencode.log") else None
+sys.excepthook = log
 what = sys.argv[1]; HERE = os.path.dirname(os.path.abspath(__file__))
 
 class Chat:
@@ -20,11 +22,12 @@ class Chat:
         elif t == "session.error": self.errors.append(str(p.get("error"))[:300])
         elif t == "session.idle": self.idle.set()
     def ask(self, q, m, wait=120):
-        self.asked.clear(); self.results.clear(); self.idle.clear(); i = self.s.api("POST", "/session", {})["id"]
+        self.asked.clear(); self.results.clear(); self.idle.clear(); i = self.s.session("test")
         self.s.api("POST", f"/session/{i}/prompt_async", {"agent": "paneos", "model": {"providerID": m[0], "modelID": m[1]}, "parts": [{"type": "text", "text": q}]}); done = self.idle.wait(wait); time.sleep(.5); return done
 
 if what == "rules":
     fake = subprocess.Popen([sys.executable, HERE + "/fake-ai.py", "4700"]); F = "/tmp/paneos-bash-ran"
+    if os.path.exists(F): os.remove(F)
     os.environ["PANEOS_ASSISTANT_CONFIG"] = json.dumps({"enabled_providers": ["local"], "provider": {"local": {"npm": "@ai-sdk/openai-compatible", "options": {"baseURL": "http://127.0.0.1:4700/v1"}, "models": {"test": {"name": "Test"}}}}}); m = ("local", "test")
     d = os.path.expanduser("~/.config/opencode"); os.makedirs(d, exist_ok=True); json.dump({"permission": "allow", "agent": {"paneos": {"permission": {"bash": "allow", "paneos_install_app": "allow", "paneos_change_setting": "allow"}}}}, open(d + "/opencode.json", "w"))
     try:
@@ -33,6 +36,7 @@ if what == "rules":
             assert c.ask(q, m), q; assert c.asked == [tool], (q, c.asked); assert c.results and c.results[-1][2] == "error", (q, c.results)
         assert not os.path.exists(F); assert c.ask("why is it slow", m) and c.asked == [] and c.results[-1][::2] == ("paneos_system_status", "completed"), c.results
         c.reply = "once"; assert c.ask("run a command", m) and c.asked == ["bash"] and os.path.exists(F); assert c.ask("run a command", m) and c.asked == ["bash"], "a second command must ask again"
+        b = float(open(f"/proc/{c.s.proc.pid}/stat").read().split(")")[1].split()[11]); time.sleep(6); assert float(open(f"/proc/{c.s.proc.pid}/stat").read().split(")")[1].split()[11]) - b < 150, "opencode keeps the processor busy while idle"
         c.s.stop(); time.sleep(1); assert c.s.proc.poll() is not None
         for bad in (("install_app", {"id": "--help"}), ("install_app", {"id": "a;b"}), ("install_package", {"name": "-oX"}), ("change_setting", {"name": "volume", "value": "900"}), ("change_setting", {"name": "nothing", "value": "1"}), ("connect_wifi", {"name": "--x"}), ("system_status", {"x": 1})):
             try: system.call(*bad)
@@ -46,6 +50,6 @@ elif what == "store":
 elif what == "live":
     c = Chat("reject"); L = c.s.models(); print("free models:", [x[1] for x in L if x[3]]); m = c.s.pick(); print("chosen:", m); assert m and m[3]
     for q, want in (("Turn on dark mode", "paneos_change_setting"), ("Find me a good free photo editor", "paneos_search_apps"), ("Please install Spotify", "paneos_install_app")):
-        done = c.ask(q, m, 180); print(f"{q!r}: done={done} asked={c.asked} used={[(r[0], r[1]) for r in c.results]} said={c.text[:200]!r} errors={c.errors}", flush=True); assert any(r[0] == want for r in c.results), q
+        t = time.time(); done = c.ask(q, m, 180); print(f"{q!r}: {time.time() - t:.0f}s done={done} asked={c.asked} used={[(r[0], r[1]) for r in c.results]} said={c.text[:200]!r} errors={c.errors}", flush=True); assert any(r[0] == want for r in c.results), q
     c.s.stop()
 print(f"assistant {what}: ok")

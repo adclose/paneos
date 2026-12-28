@@ -209,14 +209,14 @@ class Ask(Gtk.Box):
     def add_row(self, w): self.feed.pack_start(w, False, False, 0); w.show_all(); return w
     def think(self, t="Thinking…"):
         if self.wait: self.wait.destroy()
-        s = Gtk.Spinner(); s.start(); self.wait = self.add_row(box(H, 8, s, label(t, "pa-dim")))
+        s = Gtk.Spinner(); s.start(); l = label(t, "pa-dim"); w = self.wait = self.add_row(box(H, 8, s, l)); GLib.timeout_add_seconds(40, lambda: self.wait is w and l.set_text(t + " This is taking longer than usual. You can stop it with the round button, or choose another AI on the left.") and False)
     def unthink(self):
         if self.wait: self.wait.destroy(); self.wait = None
 
     def deliver(self, q):
         s, m = self.server, self.model
         def go():
-            if not self.session: self.session = s.api("POST", "/session", {"title": q[:60]})["id"]
+            if not self.session: self.session = s.session(q[:60])
             s.api("POST", f"/session/{self.session}/prompt_async", {"agent": "paneos", "model": {"providerID": m[0], "modelID": m[1]}, "parts": [{"type": "text", "text": q}]})
         bg(go, lambda r, e: e and self.fail(e))
 

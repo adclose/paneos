@@ -25,19 +25,20 @@ class Server:
         os.makedirs(DATA, exist_ok=True); extra = json.loads(os.environ.get("PANEOS_ASSISTANT_CONFIG", "{}")); L = local_models()
         if L: extra.setdefault("provider", {})["ollama"] = {"npm": "@ai-sdk/openai-compatible", "name": "On this computer", "options": {"baseURL": OLLAMA + "/v1"}, "models": {m: {"name": m} for m in L}}
         s = socket.socket(); s.bind(("127.0.0.1", 0)); self.port = s.getsockname()[1]; s.close()
-        env = {k: v for k, v in os.environ.items() if not k.startswith("OPENCODE") or k == "OPENCODE_API_KEY"} | {"OPENCODE_CONFIG": ETC + "/opencode.json", "OPENCODE_CONFIG_CONTENT": json.dumps(extra), "OPENCODE_SERVER_PASSWORD": self.key, "OPENCODE_DISABLE_PROJECT_CONFIG": "1"}
+        env = {k: v for k, v in os.environ.items() if not k.startswith("OPENCODE") or k == "OPENCODE_API_KEY"} | {"OPENCODE_CONFIG": ETC + "/opencode.json", "OPENCODE_CONFIG_CONTENT": json.dumps(extra), "OPENCODE_SERVER_PASSWORD": self.key, "OPENCODE_DISABLE_PROJECT_CONFIG": "1",
+            "OPENCODE_DISABLE_FFF": "1", "OPENCODE_EXPERIMENTAL_DISABLE_FILEWATCHER": "1"}   # without these it indexes and watches the whole disk, which takes a processor core and over 1 GB of memory
         libc = ctypes.CDLL(None)
         self.log = open(os.path.join(DATA, "opencode.log"), "w")
         up = threading.Event()
         def keep():   # the "stop with me" signal follows the thread that starts the server, so this one stays as long as the server does
-            try: self.proc = subprocess.Popen(["opencode", "serve", "--hostname", "127.0.0.1", "--port", str(self.port)], cwd=DATA, env=env, stdin=subprocess.DEVNULL, stdout=self.log, stderr=subprocess.STDOUT, preexec_fn=lambda: libc.prctl(1, signal.SIGTERM))
+            try: self.proc = subprocess.Popen(["opencode", "serve", "--hostname", "127.0.0.1", "--port", str(self.port)], cwd=DATA, env=env, stdin=subprocess.DEVNULL, stdout=self.log, stderr=subprocess.STDOUT, preexec_fn=lambda: libc.prctl(1, signal.SIGKILL))
             finally: up.set()
             self.proc.wait()
         threading.Thread(target=keep, daemon=True).start(); up.wait()
         if not self.proc: raise OSError("opencode couldn't be started.")
         for _ in range(120):
             if self.proc.poll() is not None: raise OSError("opencode stopped while starting.")
-            try: self.api("GET", "/global/health", timeout=5); break
+            try: self.api("GET", "/global/health", timeout=3); break   # a request that arrives too early can go unanswered, so ask again
             except OSError: time.sleep(.25)
         else: raise OSError("opencode didn't start in time.")
         threading.Thread(target=self.listen, daemon=True).start()
@@ -54,6 +55,7 @@ class Server:
             except (ValueError, AttributeError): pass
             raise OSError(t[:300] or f"error {e.code}") from None
         except urllib.error.URLError: raise OSError("The assistant isn't answering. Ask again to restart it.") from None
+        except TimeoutError: raise OSError("The assistant took too long to answer.") from None
         return json.loads(b) if b else None
 
     def listen(self):
@@ -66,6 +68,12 @@ class Server:
                 if self.stopping or self.proc.poll() is not None: break
             time.sleep(.5)
         if not self.stopping: self.on_event({"type": "paneos.stopped", "properties": {}})
+
+    def session(self, title):
+        for last in (False, True):
+            try: return self.api("POST", "/session", {"title": title}, timeout=15)["id"]
+            except OSError:
+                if last: raise
 
     def models(self):
         """[(provider, model, name, free, provider's name)], the ones ready to use"""
