@@ -10,3 +10,4 @@ debs/*_arm64.deb
 wallpapers/parts/
 photos/out/
 photos/sheet-*.jpg
+__pycache__/
