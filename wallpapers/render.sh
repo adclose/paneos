@@ -12,4 +12,4 @@ part(){ # scene n of
     -color_primaries bt709 -color_trc bt709 -colorspace bt709 $P/$1-$(printf %02d $2).mp4; rm -f "$B"; }
 join(){ (cd $P; printf "file '%s'\n" $1-*.mp4 > $1.txt; ffmpeg -v error -y -f concat -i $1.txt -c copy -movflags +faststart $1.mp4)
   ffmpeg -v error -y -ss 4 -i $P/$1.mp4 -frames:v 1 -vf scale=out_color_matrix=bt709 -q:v 3 "$OUT/$1.jpg"; mv $P/$1.mp4 "$OUT/$1.mp4"; ls -l "$OUT/$1.mp4"; }
-case $1 in part) part $2 $3 $4;; join) join $2;; *) for s in ${@:-silk ocean aurora dunes peaks}; do part $s 0 1; join $s; rm $P/$s-*; done;; esac
+case $1 in part) part $2 $3 $4;; join) join $2;; *) [ $# -gt 0 ] || set -- silk ocean aurora dunes peaks; for s in "$@"; do part $s 0 1; join $s; rm $P/$s-*; done;; esac
