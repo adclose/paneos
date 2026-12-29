@@ -92,7 +92,7 @@ if [ -z "$FAST" ]; then chroot "$R" update-initramfs -u -k all; fi
 chroot "$R" dpkg-query -W -f "\${binary:Package}\t\${Version}\t\${source:Package}\t\${source:Version}\n" > packages-manifest$SUF.txt
 # what PaneOS came with, so that apps added later can be told apart
 mkdir -p "$R/usr/share/paneos"; chroot "$R" dpkg-query -W -f "\${Package}\n" | sort -u > "$R/usr/share/paneos/base-packages"
-rm -rf "$R"/var/lib/swcatalog/* "$R"/var/cache/swcatalog "$R"/var/lib/apt/lists/* "$R"/var/cache/apt/*.bin "$R"/var/log/*.log "$R"/tmp/*; : > "$R/etc/machine-id"
+rm -rf "$R"/var/lib/swcatalog/* "$R"/var/cache/swcatalog/* "$R"/var/lib/apt/lists/* "$R"/var/cache/apt/*.bin "$R"/var/log/*.log "$R"/tmp/*; : > "$R/etc/machine-id"
 cp -L "$R/boot/vmlinuz" work/iso/live/vmlinuz; cp -L "$R/boot/initrd.img" work/iso/live/initrd.img
 cat > work/iso/boot/grub/grub.cfg <<'X'
 set timeout=3

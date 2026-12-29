@@ -71,6 +71,7 @@ import aptstore
 def ubuntu(fn, *a):
     """Asks Ubuntu's catalog, fetching it first if this computer doesn't have it yet"""
     if not aptstore.ready(): progress("store", "Getting Ubuntu's list of apps…"); refresh()
+    if not aptstore.ready(): raise Problem("Ubuntu's list of apps couldn't be downloaded. Check the internet connection and try again.")
     try: return fn(*a)
     except (ImportError, ValueError, OSError): raise Problem("Ubuntu's list of apps can't be read.")
 def refresh(): run(*(["sudo", "-n"] if os.path.isdir("/run/live/medium") else ["pkexec"]), "/usr/lib/paneos/refresh", timeout=300)
