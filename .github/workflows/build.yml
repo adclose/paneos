@@ -1,4 +1,4 @@
-# Builds both ISOs (Intel/AMD and ARM) on every push and pull request. To publish: Actions > Build ISO > Run workflow, and enter a version such as v1.4.
+# Builds both ISOs, then runs the three kinds of tests side by side, (Intel/AMD and ARM) on every push and pull request. To publish: Actions > Build ISO > Run workflow, and enter a version such as v1.4.
 name: Build ISO
 on:
   push:
@@ -15,7 +15,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: build-${{ github.event.pull_request.number || github.run_id }}
+  group: build-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.event.pull_request.number || github.ref }}   # a newer push replaces an older one; a release is never cut off
   cancel-in-progress: true
 jobs:
   build:
@@ -24,8 +24,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {arch: amd64, os: ubuntu-24.04, tools: grub-pc-bin grub-efi-amd64-bin qemu-system-x86}
-          - {arch: arm64, os: ubuntu-24.04-arm, tools: grub-efi-arm64-bin qemu-system-arm qemu-efi-aarch64 ipxe-qemu}
+          - {arch: amd64, os: ubuntu-24.04, tools: grub-pc-bin grub-efi-amd64-bin}
+          - {arch: arm64, os: ubuntu-24.04-arm, tools: grub-efi-arm64-bin}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     steps:
@@ -33,7 +33,7 @@ jobs:
       - name: Tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends mmdebstrap xorriso squashfs-tools mtools dosfstools grub-common gcc curl imagemagick python3-pil bubblewrap clamav clamav-freshclam ${{ matrix.tools }}
+          sudo apt-get install -y --no-install-recommends mmdebstrap xorriso squashfs-tools mtools dosfstools grub-common gcc curl python3-pil ${{ matrix.tools }}
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: rf
         if: matrix.arch == 'arm64'
@@ -50,48 +50,100 @@ jobs:
         with:
           path: debs/rustyfiles_*_arm64.deb
           key: rustyfiles-arm64-${{ hashFiles('rustyfiles.sh') }}
+      # the base system is made once a day and reused; a release always makes its own
+      - name: Day
+        id: day
+        run: echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: base
+        if: inputs.version == ''
+        with:
+          path: rootfs.tar.zst
+          key: rootfs-${{ matrix.arch }}-${{ steps.day.outputs.day }}-${{ hashFiles('base.sh', 'packages*.txt', 'sources-*.list', 'dpkg-excludes') }}
       - name: Base system
-        run: sudo ./base.sh
+        run: |
+          if [ -f rootfs.tar.zst ]; then sudo tar --xattrs --xattrs-include='*' --numeric-owner -I zstd -xpf rootfs.tar.zst
+          else sudo ./base.sh; [ -n "$VERSION" ] || sudo tar --xattrs --xattrs-include='*' --numeric-owner -I 'zstd -3 -T0' -cpf rootfs.tar.zst rootfs; fi
+        env: {VERSION: '${{ inputs.version }}'}
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: inputs.version == '' && steps.base.outputs.cache-hit != 'true'
+        continue-on-error: true
+        with:
+          path: rootfs.tar.zst
+          key: ${{ steps.base.outputs.cache-primary-key }}
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: photos/out
           key: photos-${{ hashFiles('photos/photos.tsv', 'photos/fetch.py') }}
       - name: ISO
-        run: sudo ./image.sh
+        run: sudo COMP="$COMP" ./image.sh
+        env: {COMP: "${{ inputs.version != '' && 'xz' || 'zstd -Xcompression-level 3' }}"}   # only a release is packed as small as possible, which takes minutes
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: matrix.arch == 'amd64'
         continue-on-error: true
         with:
           path: photos/out
           key: photos-${{ hashFiles('photos/photos.tsv', 'photos/fetch.py') }}
-      - name: Open sources and known threats
-        run: |
-          sudo python3 test/packages.py work/root packages-manifest*.txt sources${{ matrix.arch == 'arm64' && '-arm64' || '' }}.txt
-          sudo systemctl stop clamav-freshclam 2>/dev/null || true; sudo freshclam --quiet || sudo freshclam
-          clamscan -r -i --max-filesize=600M --max-scansize=1200M work/root/usr/local/bin work/root/opt work/root/usr/bin/rustyfiles work/root/usr/lib/paneos work/root/usr/share/paneos debs
-      # before the tests, so the ISO can be downloaded while they run; a release still waits for them to pass
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: paneos-${{ matrix.arch }}
           path: |
             paneos*.iso
             packages-manifest*.txt
-            sources*.txt
           retention-days: 7
           compression-level: 0
           if-no-files-found: error
+  test:
+    name: ${{ matrix.part }} (${{ matrix.arch }})
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, arm64]
+        part: [threats, apps, boot]
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Tools
+        run: |
+          case $PART-$ARCH in threats*) T='squashfs-tools clamav clamav-freshclam';; apps*) T='squashfs-tools bubblewrap';; boot-amd64) T='qemu-system-x86 imagemagick python3-pil';; *) T='qemu-system-arm qemu-efi-aarch64 ipxe-qemu imagemagick python3-pil';; esac
+          sudo apt-get update; sudo apt-get install -y --no-install-recommends $T
+        env: {PART: '${{ matrix.part }}', ARCH: '${{ matrix.arch }}'}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: paneos-${{ matrix.arch }}
+      - name: Unpack the ISO
+        if: matrix.part != 'boot'
+        run: mkdir -p work; sudo mount -o loop,ro paneos*.iso /mnt; sudo unsquashfs -q -n -d work/root /mnt/live/filesystem.squashfs
+      - name: Open sources and known threats
+        if: matrix.part == 'threats'
+        run: |
+          sudo python3 test/packages.py work/root packages-manifest*.txt sources${{ matrix.arch == 'arm64' && '-arm64' || '' }}.txt
+          sudo systemctl stop clamav-freshclam 2>/dev/null || true; sudo freshclam --quiet || sudo freshclam
+          clamscan -r -i --max-filesize=600M --max-scansize=1200M work/root/usr/local/bin work/root/opt work/root/usr/bin/rustyfiles work/root/usr/lib/paneos work/root/usr/share/paneos debs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.part == 'threats'
+        with:
+          name: paneos-sources-${{ matrix.arch }}
+          path: sources*.txt
+          retention-days: 7
+          if-no-files-found: error
       - name: Apps start
+        if: matrix.part == 'apps'
         run: sudo sysctl -q kernel.apparmor_restrict_unprivileged_userns=0; sudo ./test/apps.sh
       - name: Boot test
+        if: matrix.part == 'boot'
         run: sudo --preserve-env=GITHUB_ACTIONS ./test/boot.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.part == 'boot'
         with:
           name: boot-test-${{ matrix.arch }}
           path: boot-test-*.jpg
           retention-days: 7
           if-no-files-found: error
   release:
-    needs: build
+    needs: [build, test]
     if: github.event_name == 'workflow_dispatch' && inputs.version != ''
     runs-on: ubuntu-24.04
     permissions:

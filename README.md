@@ -98,6 +98,8 @@ On an ARM machine the same steps make `paneos-arm64.iso`: install `grub-efi-arm6
 
 Options go before `./image.sh`: `TZONE=Europe/London` changes the time zone (default America/Denver), `NO_BRAVE=1` leaves out Brave, `NO_PHOTOS=1` leaves out the photo wallpapers, `NO_APPS=1` leaves out Brave, opencode and the app store, so the Assistant has only its Settings and Updates pages.
 
+After a first build, `sudo test/quick.sh` tests changes to `overlay/` in about two minutes, without making a new ISO.
+
 | To change | Edit |
 |---|---|
 | Installed packages | `packages.txt`, and `packages-amd64.txt` or `packages-arm64.txt` for one kind of processor |
