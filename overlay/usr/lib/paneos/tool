@@ -1,0 +1,4 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Opened from the Start menu for a command-line tool: says what it is, then leaves an ordinary prompt
+printf '\n  \033[1m%s\033[0m is a command-line tool.\n  Type \033[1m%s\033[0m to start it, or \033[1m%s --help\033[0m to see what it can do.\n\n' "$1" "$1" "$1"; cd ~; exec "${SHELL:-/bin/bash}"

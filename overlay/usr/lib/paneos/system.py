@@ -67,10 +67,30 @@ def short(h):
 def fits(h): return h.get("type") in ("desktop-application", "desktop") and (not h.get("arches") or ARCH in h["arches"])
 def shelf(): import workshop; return workshop   # the community apps
 def ours(id): s = str(id); return s[10:] if s.startswith("community.") and shelf().SLUG.fullmatch(s[10:]) else None
+import aptstore
+def ubuntu(fn, *a):
+    """Asks Ubuntu's catalog, fetching it first if this computer doesn't have it yet"""
+    if not aptstore.ready(): progress("store", "Getting Ubuntu's list of apps…"); refresh()
+    try: return fn(*a)
+    except (ImportError, ValueError, OSError): raise Problem("Ubuntu's list of apps can't be read.")
+def refresh(): run(*(["sudo", "-n"] if os.path.isdir("/run/live/medium") else ["pkexec"]), "/usr/lib/paneos/refresh", timeout=300)
+
 def search_apps(query):
-    try: own = shelf().find(str(query)[:200])
-    except Problem: own = []
-    return {"apps": own + [short(h) for h in web("/search", {"query": str(query)[:200], "filters": []})["hits"] if fits(h)][:8 - len(own)]}
+    """Community apps, Flathub's and Ubuntu's together. An app that is in both big stores is one card that offers both."""
+    q = str(query)[:200]; own, hub, apt, err = [], [], [], []
+    try: own = shelf().find(q)
+    except Problem: pass
+    try: hub = [short(h) | {"source": "Flathub"} for h in web("/search", {"query": q, "filters": []})["hits"] if fits(h)][:8]
+    except Problem as e: err.append(e)
+    try: apt = ubuntu(aptstore.find, q)
+    except Problem as e: err.append(e)
+    if len(err) == 2: raise err[0]
+    key = lambda s: re.sub(r"[^a-z0-9]", "", s.lower())
+    for a in list(apt):
+        t = next((h for h in hub if key(h["id"]) == key(a["component"]) or key(h["name"]) == key(a["name"]) or key(h["id"]).endswith(key(a["id"][4:])) and len(key(a["id"][4:])) > 3), None)
+        if t: t["ubuntu_id"] = a["id"]; t["installed"] = t["installed"] or a["installed"]; apt.remove(a)
+    exact = [a for a in apt if key(q) in (key(a["name"]), key(a["id"][4:]))]; rest = [a for a in apt if a not in exact]
+    return {"apps": (own + exact + hub[:6] + rest)[:12]}
 def collection(name): return [short(h) for h in web(f"/collection/{name}?page=1&per_page=40")["hits"] if fits(h)][:24]
 
 def installed_ids():
@@ -79,7 +99,7 @@ def installed_ids():
 
 def list_apps():
     """Store and community apps can be removed here; the rest came with PaneOS"""
-    out = []; ids = installed_ids() | {"community." + s for s in shelf().installed()}; seen = set()
+    out = []; ids = installed_ids() | {"community." + s for s in shelf().installed()}; added = aptstore.menu(); seen = set()
     for d in (os.path.expanduser("~/.local/share/flatpak/exports/share/applications"), "/var/lib/flatpak/exports/share/applications", os.path.expanduser("~/.local/share/applications"), "/usr/local/share/applications", "/usr/share/applications"):
         for f in sorted(glob.glob(d + "/*.desktop")):
             b = os.path.basename(f)[:-8]
@@ -90,11 +110,15 @@ def list_apps():
                     if l.startswith("[") and l.strip() != "[Desktop Entry]": break
                     k, _, v = l.rstrip("\n").partition("="); e.setdefault(k, v)
             except OSError: continue
-            if e.get("Type") == "Application" and e.get("NoDisplay") != "true" and e.get("Hidden") != "true": out.append({"id": b, "name": e.get("Name", b), "icon": e.get("Icon", ""), "removable": b in ids})
+            if e.get("Type") == "Application" and e.get("NoDisplay") != "true" and e.get("Hidden") != "true" and "XFCE" in (e.get("OnlyShowIn") or "XFCE").split(";") and "XFCE" not in e.get("NotShowIn", "").split(";"): out.append({"id": b, "name": e.get("Name", b), "icon": e.get("Icon", ""), "removable": b in ids or b in added} | ({"source": "Ubuntu"} if b in added else {}))
     return {"apps": sorted(out, key=lambda a: a["name"].lower())}
 
 def app_info(id):
-    if not APP_ID.fullmatch(str(id)): raise Problem(f"“{id}” isn't an app ID.")
+    if not aptstore.package(id) and not APP_ID.fullmatch(str(id)): raise Problem(f"“{id}” isn't an app ID.")
+    if p := aptstore.package(id):
+        a = ubuntu(aptstore.info, p)
+        if not a: raise Problem(f"Ubuntu has no app called “{p}”.")
+        return a | {"about": a["summary"]}
     if s := ours(id):
         a = next((x for x in shelf().cards() if x["id"] == id), None)
         if not a: raise Problem("That app isn't on the community shelf.")
@@ -111,6 +135,11 @@ def flathub():
     run("flatpak", "remote-add", "--user", "--if-not-exists", "flathub", f, timeout=120)
 
 def install_app(id):
+    if str(id).startswith("apt.") and (p := aptstore.package(id)):
+        if not ubuntu(aptstore.candidate, [p]): raise Problem(f"Ubuntu's open source archives have no app called “{p}”.")
+        if not aptstore.there(p): as_root("install-app", p, key="app-" + id, text="Installing…")
+        if not aptstore.there(p): raise Problem(f"{p} wasn't installed.")
+        m = next((d for d, x in aptstore.menu().items() if x["package"] == p), None); return {"done": f"{named(m) if m else p} is installed" + (" and in the Start menu." if m else ".")}
     if not APP_ID.fullmatch(str(id)): raise Problem(f"“{id}” isn't an app ID.")
     if s := ours(id): m = shelf().install(s); return {"done": f"{m['name']} is installed and in the Start menu."}
     if id in installed_ids(): return {"done": f"{id} is already installed."}
@@ -119,6 +148,7 @@ def install_app(id):
     return {"done": f"{named(id)} is installed and in the Start menu."}
 
 def remove_app(id):
+    if p := aptstore.package(id): n = named(id) if not str(id).startswith("apt.") else p; as_root("remove", p, key="app-" + id, text="Removing…"); return {"done": f"{n} was removed. Its saved data was kept."}
     if s := ours(id): n = named(id); shelf().remove(s); return {"done": f"{n} was removed. Its saved data was kept."}
     if not APP_ID.fullmatch(str(id)) or id not in installed_ids(): raise Problem(f"{id} isn't an app that can be removed here.")
     n = named(id); progress("app-" + id, "Removing…"); follow(["flatpak", "uninstall", "-y", id], "app-" + id, "Removing…"); menus(); return {"done": f"{n} was removed. Its saved data was kept."}
@@ -128,6 +158,7 @@ def menus(): run("update-desktop-database", "-q", os.path.expanduser("~/.local/s
 
 def open_app(name):
     q = str(name).strip().lower(); L = list_apps()["apps"]
+    if q.startswith("apt.") and not any(x["id"] == q for x in L): M = aptstore.menu(); D = [d for d in M if M[d]["package"] == q[4:]]; q = min(D, key=lambda d: (q[4:] not in d.lower(), len(d)), default=q).lower()
     a = next((x for x in L if q in (x["id"].lower(), x["name"].lower())), None) or next((x for x in L if x["name"].lower().startswith(q)), None) or next((x for x in L if q and q in x["name"].lower()), None)
     if not a: raise Problem(f"No installed app is called “{name}”.")
     launch(["gtk-launch", a["id"]]); return {"done": f"Opened {a['name']}."}
@@ -140,7 +171,7 @@ def check_updates():
     """Refreshing the package lists needs no password, and listing what's new needs no administrator"""
     sysup, apps, err = [], [], []; progress("updates", "Checking…")
     try:
-        run(*(["sudo", "-n"] if os.path.isdir("/run/live/medium") else ["pkexec"]), "/usr/lib/paneos/refresh", timeout=300)
+        refresh()
         for l in run("apt-get", "-s", "dist-upgrade", timeout=120).splitlines():
             m = re.match(r"Inst (\S+)(?: \[[^\]]*\])? \((\S+)", l)
             if m: sysup.append({"package": m[1], "version": m[2]})
@@ -340,7 +371,7 @@ def text(d, **k): return {"type": "string", "description": d} | k
 class A:
     def __init__(s, fn, about, args=None, change=False, private=False): s.fn, s.about, s.args, s.change, s.private = fn, about, args or {}, change, private
 ACTIONS = {
-    "search_apps": A(search_apps, "Search the app store (Flathub). The person sees the results as cards with Install buttons.", {"query": text("One or a few words, such as 'photo editor' or 'spotify'")}),
+    "search_apps": A(search_apps, "Search the app store: community apps, Flathub and Ubuntu's own (ids that start with apt.). ubuntu_id on a Flathub app is the same app from Ubuntu. The person sees the results as cards with Install buttons.", {"query": text("One or a few words, such as 'photo editor' or 'spotify'")}),
     "app_info": A(app_info, "Details of one app in the store.", {"id": text("App ID from search_apps")}),
     "suggest_ways": A(suggest_ways, "For a wish for something new: shows the person three ways to get it, best first. Search the store before calling it.", {"wish": text("What they want, in their words"), "existing": text("App IDs from search_apps that would do it well, best first, separated by commas. Empty if none."),
         "own_app": text("One sentence: the small app that could be built for it. Empty if an app couldn't do it."), "os_change": text("One sentence: how PaneOS itself could change. Empty if that makes no sense."), "helps_others": text("Would building it into PaneOS meaningfully help many other users?", enum=["yes", "no"]), "why": text("One sentence on who it would help, or why it isn't for everyone")}),
@@ -350,7 +381,7 @@ ACTIONS = {
     "open_app": A(open_app, "Open an installed app.", {"name": text("App name")}),
     "check_updates": A(check_updates, "Look for updates to the system and apps."),
     "install_updates": A(install_updates, "Install all available updates.", {}, True),
-    "install_package": A(install_package, "Install an Ubuntu package, for command-line tools, drivers and things the store doesn't have. Prefer install_app.", {"name": text("Exact Ubuntu package name")}, True),
+    "install_package": A(install_package, "Install an Ubuntu package, for drivers and parts that aren't apps. For apps and command-line tools use install_app.", {"name": text("Exact Ubuntu package name")}, True),
     "get_settings": A(get_settings, "Read the current settings, their ranges and choices."),
     "change_setting": A(change_setting, "Change one setting.", {"name": text("Setting", enum=list(SETTINGS)), "value": text("New value: on or off, a number, or one of the choices")}, True),
     "open_settings": A(open_settings, "Open a settings window for things change_setting doesn't cover.", {"page": text("Page", enum=list(PAGES))}),
@@ -377,6 +408,7 @@ def describe(name, args, look_up=True):
             try: i = app_info(g("id"))
             except (Problem, KeyError): pass
         n = i.get("name") or g("id"); by = f"By {i['developer']}. " if i.get("developer") else ""
+        if aptstore.package(g("id")): return {"title": f"{'Remove' if name == 'remove_app' else 'Install'} {n}?", "text": ("Its saved data is kept." if name == "remove_app" else by + "From Ubuntu's archives: open source, and kept up to date with the system.") + " The system will ask for your password.", "yes": "Remove" if name == "remove_app" else "Install", "icon": i.get("icon", "")}
         if ours(g("id")): kind = f"A community app, checked by PaneOS's maintainers. It can use {i.get('can_use', 'only what it lists')}. "; return {"title": f"{'Remove' if name == 'remove_app' else 'Install'} {n}?", "text": "Its saved data is kept." if name == "remove_app" else by + kind, "yes": "Remove" if name == "remove_app" else "Install", "icon": i.get("icon", "")}
         if name == "remove_app": return {"title": f"Remove {n}?", "text": f"{g('id')}. Its saved data is kept.", "yes": "Remove", "icon": i.get("icon", "")}
         return {"title": f"Install {n}?", "text": by + (("Verified: published by its developer. " if i["verified"] else "Not verified: packaged by someone other than its developer, or not checked. ") if i else "Its details couldn't be looked up. ") + ("" if not i or i["open_source"] else "Closed source: its code can't be checked by others. ") + g("id"), "yes": "Install", "icon": i.get("icon", "")}

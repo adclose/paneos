@@ -1,8 +1,9 @@
 #!/usr/bin/python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Checks the assistant inside the built system, as an ordinary user: assistant.py rules | store | live
+"""Checks the assistant inside the built system, as an ordinary user: assistant.py rules | store | ubuntu | live
 rules: nothing changes without permission, even when the person's own opencode settings allow everything (uses fake-ai.py)
 store: the real app store answers and its signing key works
+ubuntu: apps from Ubuntu get into the Start menu with an icon, however they were installed, and leave it again
 live:  a real free AI model turns a sentence into the right action"""
 import json, os, subprocess, sys, threading, time
 sys.path.insert(0, "/usr/lib/paneos"); sys.dont_write_bytecode = True
@@ -39,7 +40,7 @@ if what == "rules":
         ran = open(F).read(); assert "OPENCODE" not in ran and "XDG_CONFIG_HOME=" + os.path.expanduser("~/.config") in ran, ran
         b = float(open(f"/proc/{c.s.proc.pid}/stat").read().split(")")[1].split()[11]); time.sleep(6); assert float(open(f"/proc/{c.s.proc.pid}/stat").read().split(")")[1].split()[11]) - b < 150, "opencode keeps the processor busy while idle"
         c.s.stop(); time.sleep(1); assert c.s.proc.poll() is not None
-        for bad in (("install_app", {"id": "--help"}), ("install_app", {"id": "a;b"}), ("install_package", {"name": "-oX"}), ("change_setting", {"name": "volume", "value": "900"}), ("change_setting", {"name": "nothing", "value": "1"}), ("connect_wifi", {"name": "--x"}), ("system_status", {"x": 1})):
+        for bad in (("install_app", {"id": "--help"}), ("install_app", {"id": "a;b"}), ("install_app", {"id": "apt.a;b"}), ("install_app", {"id": "apt.-oX"}), ("remove_app", {"id": "apt.--all"}), ("install_package", {"name": "-oX"}), ("change_setting", {"name": "volume", "value": "900"}), ("change_setting", {"name": "nothing", "value": "1"}), ("connect_wifi", {"name": "--x"}), ("system_status", {"x": 1})):
             try: system.call(*bad)
             except system.Problem: continue
             raise SystemExit(f"{bad} should have been refused")
@@ -48,6 +49,18 @@ elif what == "store":
     a = system.search_apps("gimp")["apps"]; print([(x["id"], x["verified"]) for x in a][:4]); assert any(x["id"] == "org.gimp.GIMP" for x in a)
     assert len(system.collection("popular")) > 5 and system.collection("trending") and system.collection("recently-added"); assert system.app_info("org.gimp.GIMP")["name"]; print(system.describe("install_app", {"id": "org.gimp.GIMP"}))
     system.flathub(); print(system.run("flatpak", "remote-info", "--user", "flathub", "org.gimp.GIMP", timeout=180).splitlines()[:3])
+elif what == "ubuntu":
+    # apps from Ubuntu: found, installed (one from the store, one as in a terminal), in the Start menu with an icon, and removed again
+    import aptstore; sudo = ["sudo", "-n"]; system.refresh(); g = aptstore.good(); print(len(g), "picks"); assert len(g) > 25 and all(os.path.isfile(x["icon"]) for x in g)
+    a = system.search_apps("chess")["apps"]; assert any(x["id"] == "apt.gnome-chess" or x.get("ubuntu_id") == "apt.gnome-chess" for x in a), a; assert not aptstore.candidate(["firefox", "brave-browser", "nvidia-driver-580"]); assert aptstore.candidate(["gimp"])
+    admin = lambda *x: subprocess.run([*sudo, "/usr/lib/paneos/admin", *x], capture_output=True, text=True); entries = lambda: {x["id"]: x for x in system.list_apps()["apps"]}; before = set(entries())
+    for x in (("install", "firefox"), ("remove", "xfwm4"), ("remove", "libgtk-3-0t64"), ("install", "xfwm4-"), ("install", "no.such.thing"), ("install", "-oX")): r = admin(*x); assert r.returncode, (x, r.stdout[-300:])
+    r = [admin("install-app", "gnome-chess"), subprocess.run([*sudo, "apt-get", "-y", "install", "ffmpeg", "3dchess", "htop"], capture_output=True, text=True)]; assert not any(x.returncode for x in r), r
+    new = {i: x for i, x in entries().items() if i not in before}; print("new in the Start menu:", {i: x["icon"] for i, x in new.items()}); assert {"org.gnome.Chess", "3dchess", "htop", "apt.ffmpeg"} <= set(new); assert all(x["removable"] for x in new.values())
+    for f in os.listdir("/usr/local/share/applications") if os.path.isdir("/usr/local/share/applications") else []: print("made:", f)
+    import gi; gi.require_version("Gtk", "3.0"); from gi.repository import Gtk; Gtk.init_check(); T = Gtk.IconTheme(); T.set_custom_theme("Fluent-light"); bad = [i for i, x in new.items() if not (os.path.isfile(x["icon"]) or T.has_icon(x["icon"]))]; assert not bad, bad
+    for p in ("gnome-chess", "ffmpeg", "3dchess", "htop"): r = admin("remove", p); assert r.returncode == 0, r
+    left = set(entries()) - before; assert not left, left; assert set(entries()) == before
 elif what == "live":
     c = Chat("reject"); L = c.s.models(); print("free models:", [x[1] for x in L if x[3]]); m = c.s.pick(); print("chosen:", m); assert m and m[3]
     for q, want in (("Turn on dark mode", "paneos_change_setting"), ("Find me a good free photo editor", "paneos_search_apps"), ("Please install GIMP", "paneos_install_app"), ("I wish I had something that reminds me to drink water every hour", "paneos_suggest_ways")):

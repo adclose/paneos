@@ -1,0 +1,2 @@
+// Apps added with apt get their Start menu entries and icons. A problem there never stops apt.
+DPkg::Post-Invoke { "[ ! -x /usr/lib/paneos/menu ] || timeout 60 /usr/lib/paneos/menu || true"; };

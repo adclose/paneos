@@ -25,7 +25,7 @@ Win+C, or type a request in the Win+Space box: "find me a photo editor", "make t
 ![The Assistant installing an app](assistant.png)
 
 - **You approve every change.** Looking things up is automatic. Installing, changing a setting, running a command or reading a file waits for you to click Allow, on a card PaneOS writes from the real request, not from the AI's words. Settings can be undone with one click.
-- **Apps** come from [Flathub](https://flathub.org). **Updates** covers the system and apps; security fixes install by themselves each day. The Apps, Updates and Settings pages also work without AI.
+- **Apps** come from [Flathub](https://flathub.org), from Ubuntu's own archives (the open source parts, installed with `apt`) and from other PaneOS users. An app in both big stores is one card with a choice. Anything you `apt install` in a terminal also gets a Start menu entry and an icon, command-line tools included. Closed source Flathub apps are labeled. **Updates** covers the system and apps; security fixes install by themselves each day. The Apps, Updates and Settings pages also work without AI.
 - **[opencode](https://opencode.ai) is the engine.** It starts with a free model that needs no account. Switch to your own Claude, OpenAI, Gemini or OpenRouter key, or to a model running on your computer with Ollama.
 - **Privacy:** with an online model, what you type and what the assistant looks up is sent to that AI service, and some free models may keep or learn from it. Nothing is sent before you click Get started. Passwords are asked for in separate windows and never reach the AI.
 
@@ -102,6 +102,7 @@ Options go before `./image.sh`: `TZONE=Europe/London` changes the time zone (def
 |---|---|
 | Installed packages | `packages.txt`, and `packages-amd64.txt` or `packages-arm64.txt` for one kind of processor |
 | Start menu, search, corners, installer | `overlay/usr/bin/` |
+| Apps from Ubuntu; Start menu entries and icons | `overlay/usr/lib/paneos/aptstore.py`, `menu` |
 | Building, checking and sharing apps | `overlay/usr/lib/paneos/workshop.py`, `storecheck.py` |
 | What the Assistant can do, and its instructions | `overlay/usr/lib/paneos/system.py`, `overlay/etc/paneos/assistant/` |
 | Taskbar style | `overlay/etc/skel/.config/gtk-3.0/gtk.css` |

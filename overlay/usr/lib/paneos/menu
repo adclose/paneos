@@ -1,0 +1,67 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Keeps the Start menu right for apps added with apt, from the store or a terminal. apt runs it, as administrator, after every change.
+Every app a person adds gets an entry and an icon: a missing icon comes from Ubuntu's catalog or is drawn, and a command-line tool gets an
+entry that opens a terminal and says how to start it. What came with PaneOS is left alone."""
+import glob, html, json, os, re, stat, subprocess, zlib
+BASE, OUT = "/usr/share/paneos/base-packages", "/var/lib/paneos/menu.json"; APPS, ICONS = "/usr/local/share/applications", "/usr/local/share/icons/hicolor"; MARK = "X-PaneOS-Menu=true"
+SKIP = {"libs", "libdevel", "oldlibs", "devel", "debug", "kernel", "doc", "fonts", "localization", "metapackages", "introspection", "python", "perl", "ruby", "javascript"}
+def sh(*a): return subprocess.run(a, capture_output=True, text=True, env={"PATH": "/usr/bin:/bin", "LC_ALL": "C.UTF-8"}).stdout
+
+def entry(f):
+    e = {}
+    try:
+        for l in open(f, encoding="utf-8", errors="replace"):
+            if l.startswith("[") and l.strip() != "[Desktop Entry]": break
+            k, _, v = l.rstrip("\n").partition("=")
+            if _: e.setdefault(k.strip(), v.strip())
+    except OSError: pass
+    return e
+
+def has_icon(i):
+    if not i: return False
+    if i.startswith("/"): return os.path.isfile(i)
+    i = re.sub(r"\.(png|svg|xpm)$", "", i); return any(glob.iglob(f"{d}/{glob.escape(i)}.*") for d in ("/usr/share/pixmaps", "/usr/share/icons/hicolor/*/apps", "/usr/share/icons/Fluent*/*/apps", "/usr/share/icons/.Fluent-base/*/apps", "/usr/share/icons/Fluent*/*/*/apps", "/usr/share/icons/Adwaita/*/apps"))
+
+def make_icon(p, name, kept):
+    """An icon called apt.PACKAGE: Ubuntu's, or a tile with the app's first letter"""
+    for f in sorted(glob.glob(f"/var/lib/swcatalog/icons/*/64x64/{glob.escape(p)}_*.png")):
+        t = f"{ICONS}/64x64/apps/apt.{p}.png"; os.makedirs(os.path.dirname(t), exist_ok=True); open(t, "wb").write(open(f, "rb").read()); os.chmod(t, 0o644); kept.add(t); return "apt." + p
+    c = ("#0a78d4", "#0f9d8a", "#7a5af5", "#d9480f", "#c2255c", "#2f9e44", "#e08e0b", "#4263eb")[zlib.crc32(p.encode()) % 8]; l = next((x for x in name if x.isalnum()), "?").upper(); t = f"{ICONS}/scalable/apps/apt.{p}.svg"; os.makedirs(os.path.dirname(t), exist_ok=True)
+    open(t, "w").write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="4" y="4" width="56" height="56" rx="13" fill="{c}"/><text x="32" y="44" font-family="Selawik,Segoe UI,sans-serif" font-size="34" font-weight="600" text-anchor="middle" fill="#fff">{html.escape(l)}</text></svg>'); os.chmod(t, 0o644); kept.add(t); return "apt." + p
+
+def write(name, lines, kept): f = f"{APPS}/{name}"; os.makedirs(APPS, exist_ok=True); open(f, "w", encoding="utf-8").write("\n".join(lines) + "\n"); os.chmod(f, 0o644); kept.add(f)
+
+def main():
+    base = set(open(BASE).read().split()); P = {}
+    for l in sh("dpkg-query", "-W", "-f", "${Package}\t${db:Status-Status}\t${Section}\t${binary:Summary}\n").splitlines():
+        n, s, sec, words = (l.split("\t") + ["", "", ""])[:4]
+        if s == "installed" and n not in base: P[n] = (sec.split("/")[-1], words)
+    manual = set(sh("apt-mark", "showmanual").split()) & set(P); menu, kept = {}, set()
+    for p, (sec, words) in sorted(P.items()):
+        F = next((open(f, errors="replace").read().split("\n") for f in glob.glob(f"/var/lib/dpkg/info/{glob.escape(p)}.list") + glob.glob(f"/var/lib/dpkg/info/{glob.escape(p)}:*.list")), []); shown = False
+        for f in F:
+            if not re.fullmatch(r"/usr/share/applications/[^/]+\.desktop", f): continue
+            e = entry(f); d = os.path.basename(f)
+            if e.get("Type") != "Application" or e.get("NoDisplay") == "true" or e.get("Hidden") == "true" or not e.get("Exec"): continue
+            only = [x for x in e.get("OnlyShowIn", "").split(";") if x]; hidden = only and "XFCE" not in only or "XFCE" in e.get("NotShowIn", "").split(";")
+            if hidden and p not in manual: continue
+            icon = has_icon(e.get("Icon", "")); shown = True; menu[d[:-8]] = {"package": p}
+            if hidden or not icon:
+                i = e["Icon"] if icon else make_icon(p, e.get("Name", p), kept); L, sect = [], ""
+                for l in open(f, encoding="utf-8", errors="replace").read().split("\n"):
+                    if l.startswith("["): sect = l.strip(); L += [l] + ([f"Icon={i}", MARK] if sect == "[Desktop Entry]" else []); continue
+                    if sect == "[Desktop Entry]" and re.match(r"(Icon|OnlyShowIn|NotShowIn)\s*(\[.*\])?=", l): continue
+                    L.append(l)
+                write(d, L, kept)
+        if shown or p not in manual or sec in SKIP or p.startswith("lib") or p.endswith(("-dev", "-doc", "-common", "-data", "-dbg")): continue
+        B = [os.path.basename(f) for f in F if re.fullmatch(r"/usr/(bin|games)/[\w.+-]+", f) and os.path.exists(f) and os.stat(f).st_mode & stat.S_IXUSR]; b = p if p in B else B[0] if len(B) == 1 else next((x for x in B if x.startswith(p) or p.startswith(x)), None)
+        if not b: continue
+        i = make_icon(p, b, kept); words = re.sub(r"[\x00-\x1f\\]", " ", words)[:120]; menu["apt." + p] = {"package": p, "tool": b}
+        write(f"apt.{p}.desktop", ["[Desktop Entry]", "Type=Application", f"Name={b}", f"Comment={words}", f"Exec=xfce4-terminal --title={b} -x /usr/lib/paneos/tool {b}", f"Icon={i}", "Categories=Utility;System;", MARK], kept)
+    for f in glob.glob(APPS + "/*.desktop"):
+        if f not in kept and MARK in open(f, errors="replace").read().split("\n"): os.remove(f)
+    for f in glob.glob(ICONS + "/*/apps/apt.*"):
+        if f not in kept: os.remove(f)
+    os.makedirs(os.path.dirname(OUT), exist_ok=True); open(OUT + ".new", "w").write(json.dumps(menu)); os.chmod(OUT + ".new", 0o644); os.replace(OUT + ".new", OUT); os.path.isdir(ICONS) and os.utime(ICONS); os.path.isdir(APPS) and sh("update-desktop-database", "-q", APPS)
+if os.path.exists(BASE): main()

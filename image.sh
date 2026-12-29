@@ -16,7 +16,7 @@ cp dpkg-excludes "$R/etc/dpkg/dpkg.cfg.d/90paneos"; rm -f "$R"/etc/dpkg/dpkg.cfg
 cp sources-$ARCH.list "$R/etc/apt/sources.list"
 cp -a themes/. "$R/usr/share/themes/"; cp -a icons/. "$R/usr/share/icons/"
 fi
-cp -rP --no-preserve=ownership overlay/. "$R/"; chmod 755 "$R"/usr/bin/paneos-* "$R"/usr/local/bin/* "$R"/usr/lib/paneos/{admin,refresh,mcp,shell/bash,shell/build/bash}; rm -rf "$R/usr/lib/paneos/__pycache__"
+cp -rP --no-preserve=ownership overlay/. "$R/"; chmod 755 "$R"/usr/bin/paneos-* "$R"/usr/local/bin/* "$R"/usr/lib/paneos/{admin,refresh,mcp,menu,tool,shell/bash,shell/build/bash}; rm -rf "$R/usr/lib/paneos/__pycache__"
 mkdir -p "$R/usr/share/doc/paneos"; cp -r LICENSE THIRD-PARTY.md licenses "$R/usr/share/doc/paneos/"
 # rustyfiles package
 cp "$DEB" "$R/tmp/rf.deb"; chroot "$R" dpkg -i /tmp/rf.deb; rm "$R/tmp/rf.deb"
@@ -60,9 +60,9 @@ nm org.gnome.DejaDup Backup; nm mpv "Media Player"; nm system-config-printer Pri
 # identity
 cat > "$R/etc/os-release" <<X
 NAME="PaneOS"
-PRETTY_NAME="PaneOS 1.5 (based on Ubuntu 26.04 LTS)"
+PRETTY_NAME="PaneOS 1.6 (based on Ubuntu 26.04 LTS)"
 VERSION_ID="26.04"
-PANEOS_VERSION=1.5
+PANEOS_VERSION=1.6
 VERSION_CODENAME=resolute
 UBUNTU_CODENAME=resolute
 ID=paneos
@@ -90,7 +90,9 @@ ln -sf /lib/systemd/system/lightdm.service "$R/etc/systemd/system/display-manage
 chroot "$R" fc-cache -f; chroot "$R" update-desktop-database -q || true
 if [ -z "$FAST" ]; then chroot "$R" update-initramfs -u -k all; fi
 chroot "$R" dpkg-query -W -f "\${binary:Package}\t\${Version}\t\${source:Package}\t\${source:Version}\n" > packages-manifest$SUF.txt
-rm -rf "$R"/var/lib/apt/lists/* "$R"/var/cache/apt/*.bin "$R"/var/log/*.log "$R"/tmp/*; : > "$R/etc/machine-id"
+# what PaneOS came with, so that apps added later can be told apart
+mkdir -p "$R/usr/share/paneos"; chroot "$R" dpkg-query -W -f "\${Package}\n" | sort -u > "$R/usr/share/paneos/base-packages"
+rm -rf "$R"/var/lib/swcatalog/* "$R"/var/cache/swcatalog "$R"/var/lib/apt/lists/* "$R"/var/cache/apt/*.bin "$R"/var/log/*.log "$R"/tmp/*; : > "$R/etc/machine-id"
 cp -L "$R/boot/vmlinuz" work/iso/live/vmlinuz; cp -L "$R/boot/initrd.img" work/iso/live/initrd.img
 cat > work/iso/boot/grub/grub.cfg <<'X'
 set timeout=3

@@ -8,7 +8,7 @@ import gi
 for n, v in (("Gtk", "3.0"), ("Gdk", "3.0")): gi.require_version(n, v)
 from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango
 import opencode, system, workshop
-V, H = Gtk.Orientation.VERTICAL, Gtk.Orientation.HORIZONTAL; CACHE = os.path.expanduser("~/.cache/paneos/icons"); VERSION = "1.5"
+V, H = Gtk.Orientation.VERTICAL, Gtk.Orientation.HORIZONTAL; CACHE = os.path.expanduser("~/.cache/paneos/icons"); VERSION = "1.6"
 CSS = b"""
 .pa-side { background: alpha(@theme_fg_color, .04); padding: 12px 8px; }
 .pa-side button { background: none; border: none; box-shadow: none; border-radius: 7px; padding: 9px 12px; }
@@ -113,7 +113,7 @@ class AppCard(Gtk.Box):
     def __init__(self, win, a, wide=False):
         super().__init__(orientation=V, spacing=8); cls(self, "pa-card"); self.win, self.a = win, a
         n = label(a["name"], "pa-h", wrap=False, ellipsize=Pango.EllipsizeMode.END); by = a.get("developer") or ""; t = box(V, 2, n)
-        if by or "verified" in a: l = label((by or "Unknown publisher") + ("  ✓ Verified" if a.get("verified") else ", community" if a.get("community") else ", not verified") + ("" if a.get("open_source", True) else " · closed source"), "pa-dim", "pa-small", wrap=False, ellipsize=Pango.EllipsizeMode.END); l.set_tooltip_text(f"Built by a PaneOS user and checked by its maintainers. It can use {a['can_use']}." if a.get("community") else "Published by its developer" if a.get("verified") else "Not published or checked by its developer"); t.pack_start(l, False, False, 0)
+        if by or "verified" in a: l = label((by or ("Ubuntu" if a.get("source") == "Ubuntu" else "Unknown publisher")) + (" · from Ubuntu" if by and a.get("source") == "Ubuntu" else "" if a.get("source") == "Ubuntu" else "  ✓ Verified" if a.get("verified") else ", community" if a.get("community") else ", not verified") + ("" if a.get("open_source", True) else " · closed source"), "pa-dim", "pa-small", wrap=False, ellipsize=Pango.EllipsizeMode.END); l.set_tooltip_text(f"Built by a PaneOS user and checked by its maintainers. It can use {a['can_use']}." if a.get("community") else "Open source, from Ubuntu's archives, and updated with the system" if a.get("source") == "Ubuntu" else "Published by its developer" if a.get("verified") else "Not published or checked by its developer"); t.pack_start(l, False, False, 0)
         top = box(H, 12, Icon(a.get("icon") or "", 44)); top.pack_start(t, True, True, 0); self.pack_start(top, False, False, 0)
         if a.get("summary"): s = label(a["summary"], "pa-small", lines=2, ellipsize=Pango.EllipsizeMode.END, max_width_chars=28); s.set_valign(Gtk.Align.START); self.pack_start(s, True, True, 0)
         self.foot = box(V, 6); self.pack_end(self.foot, False, False, 0); self.state(a.get("installed", False)); self.show_all()
@@ -123,10 +123,13 @@ class AppCard(Gtk.Box):
             r.pack_start(button("Open", lambda: self.quick("open_app", {"name": self.a["id"]})), False, False, 0)
             if self.a.get("removable", True): r.pack_start(button("Remove", lambda: self.job("remove_app")), False, False, 0)
             if self.a["id"].startswith("community."): b = button("Improve…", lambda: self.win.create.improve(self.a["id"][10:])); b.set_tooltip_text("Change this app and send your version back"); r.pack_start(b, False, False, 0)
-        else: r.pack_start(button("Install", lambda: self.job("install_app"), "pa-go"), False, False, 0)
+        else:
+            r.pack_start(button("Install", lambda: self.job("install_app"), "pa-go"), False, False, 0)
+            if self.a.get("ubuntu_id"): b = button("From Ubuntu", self.other); b.set_tooltip_text("Install Ubuntu's version with apt instead: usually older, not in a sandbox, and updated with the system"); r.pack_start(b, False, False, 0)
         self.foot.pack_start(r, False, False, 0)
         if note: self.foot.pack_start(label(note, "pa-bad", "pa-small", max_width_chars=28), False, False, 0)
         self.foot.show_all()
+    def other(self): self.a = self.a | {"id": self.a["ubuntu_id"], "ubuntu_id": None, "source": "Ubuntu"}; self.job("install_app")
     def quick(self, act, args): bg(lambda: system.call(act, args), lambda r, e: e and self.state(True, e))
     def job(self, act):
         clear(self.foot); j = Job("app-" + self.a["id"]); self.foot.pack_start(j, False, False, 0); was = act == "remove_app"
@@ -469,14 +472,14 @@ class Apps(Page):
     def __init__(self, win):
         super().__init__("Apps"); self.win = win; self.turn = 0; self.find = Gtk.SearchEntry(placeholder_text="Search the app store", width_chars=30, valign=Gtk.Align.CENTER); self.find.connect("activate", lambda *_: self.search()); self.head.pack_start(self.find, False, False, 0)
         self.tabs = Gtk.ComboBoxText(valign=Gtk.Align.CENTER)
-        for i, t in (("popular", "Popular"), ("trending", "Trending"), ("recently-added", "New"), ("community", "Made by PaneOS users"), ("mine", "On this computer")): self.tabs.append(i, t)
+        for i, t in (("popular", "Popular"), ("trending", "Trending"), ("recently-added", "New"), ("ubuntu", "From Ubuntu"), ("community", "Made by PaneOS users"), ("mine", "On this computer")): self.tabs.append(i, t)
         self.tabs.set_active_id("popular"); self.tabs.connect("changed", lambda *_: self.load()); self.head.pack_start(self.tabs, False, False, 0); self.fresh = False
     def shown(self):
         if not self.fresh: self.load()
     def search(self):
         q = self.find.get_text().strip()
         if q: self.fill(lambda: system.search_apps(q)["apps"], f"Nothing in the store matches “{q}”.")
-    def load(self): k = self.tabs.get_active_id(); self.fill((lambda: system.list_apps()["apps"]) if k == "mine" else workshop.cards if k == "community" else (lambda: system.collection(k)), "Nothing here yet." if k != "community" else "Nothing here yet. Build the first one under Create.")
+    def load(self): k = self.tabs.get_active_id(); self.fill((lambda: system.list_apps()["apps"]) if k == "mine" else workshop.cards if k == "community" else (lambda: system.ubuntu(system.aptstore.good)) if k == "ubuntu" else (lambda: system.collection(k)), "Nothing here yet." if k != "community" else "Nothing here yet. Build the first one under Create.")
     def fill(self, work, none):
         self.turn += 1; n = self.turn; self.say("Loading…")
         def done(r, e):

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Boots the ISO in a virtual machine and takes pictures: boot-test-1*.jpg (desktop), boot-test-2*.jpg (Brave),
 # boot-test-3*.jpg (the wallpaper picker), boot-test-4*.jpg and 5 (the assistant, asked for dark mode),
-# boot-test-6.jpg (an app installed from the store) and 7 (one from the community shelf).
+# boot-test-6.jpg (an app installed from the store), 7 (one from the community shelf) and 8 (the Start menu after apt install).
 # Uses KVM where there is one; without it (GitHub's ARM machines) everything is emulated and takes several minutes.
 set -e; cd "$(dirname "$0")/.."; S=$(mktemp -d); ARCH=$(dpkg --print-architecture); [ $ARCH = amd64 ] && SUF= || SUF=-$ARCH
 if [ -w /dev/kvm ]; then A=(-accel kvm -cpu host); W=25; MEM=8192; else A=(-accel tcg,thread=multi -cpu max); W=300; [ $ARCH = arm64 ] && A=(-accel tcg,thread=multi -cpu max,pauth-impdef=on); fi
@@ -37,5 +37,6 @@ P
   t 'cd /usr/lib/paneos; python3 -c "import system; print(system.install_app('"'org.gnome.Calculator'"'))"; flatpak run org.gnome.Calculator'
   sleep 210; shot 6; show 6
   m "sendkey alt-f4"; sleep 4; m "sendkey ctrl-c"; sleep 1; t 'clear; python3 -c "import workshop; workshop.install('"'focus-timer'"')"; paneos-app run focus-timer'; sleep 25; shot 7; show 7   # from the community shelf, in its own sandbox
+  m "sendkey alt-f4"; sleep 4; m "sendkey ctrl-c"; sleep 1; t 'clear; sudo apt-get update; sudo apt-get -y install 3dchess ffmpeg; clear; paneos-start'; sleep 100; for k in f f m p e g; do m "sendkey $k"; done; sleep 4; shot 8; show 8   # apps added in a terminal are in the Start menu
 fi
 echo "boot: ok"

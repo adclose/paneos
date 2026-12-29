@@ -30,6 +30,9 @@ xdg-desktop-portal
 xdg-desktop-portal-gtk
 pkexec
 unattended-upgrades
+appstream
+apt-config-icons
+gir1.2-appstream-1.0
 ripgrep
 # Create: the sandbox, a hidden screen to test apps on, and pull requests
 bubblewrap

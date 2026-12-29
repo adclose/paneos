@@ -1,6 +1,8 @@
+**New: Ubuntu's apps in the store.** Thousands of open source apps from Ubuntu's archives, next to Flathub's. Whatever you add with `apt`, from the store or a terminal, shows up in the Start menu with an icon.
+
 **New: Create.** Wish for something, and the Assistant finds an app that does it, builds you one, or helps you change PaneOS and send the change as a pull request. Everything it builds runs in a sandbox. **sources.txt** lists where the source of every package is.
 
-**The Assistant.** Ask in plain words for apps, settings, updates or help with a problem, and approve each change before it happens. It runs on opencode with a free AI model, or your own. Also new: an app store (Flathub), daily security updates, dark mode and printing.
+**The Assistant.** Ask in plain words for apps, settings, updates or help with a problem, and approve each change before it happens. It runs on opencode with a free AI model, or your own. Also new: an app store (Flathub and Ubuntu), daily security updates, dark mode and printing.
 
 A minimal Ubuntu 26.04 LTS system styled like Windows 11, with Mac-inspired search, window overview, hot corners, slow moving wallpapers and 71 photo wallpapers from around the world. Includes RustyFiles 1.3.4 as the file explorer, the Brave browser and opencode; `claude` installs Claude Code on first use.
 
