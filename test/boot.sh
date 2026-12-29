@@ -25,6 +25,7 @@ shot(){ m "screendump $S/$1.ppm"; sleep 2; convert "$S/$1.ppm" -quality 80 "boot
 # window REGEX MAX: until a window with that title is open and has had a moment to draw itself (D)
 window(){ local t=$SECONDS; until grep -a '^windows: ' "$S/serial" 2>/dev/null | tail -1 | grep -qE -- "$1"; do [ $((SECONDS - t)) -lt $2 ] || { echo "no window called $1 in $2 s. $(grep -a '^windows: ' "$S/serial" | tail -1)"; return 1; }; sleep .5; done; echo "$1 after $((SECONDS - t)) s"; sleep $D; }
 said(){ local t=$SECONDS; until grep -aq "^$1" "$S/serial" 2>/dev/null; do [ $((SECONDS - t)) -lt $2 ] || { echo "::warning::$1: no answer from the machine in $2 s"; return 0; }; sleep 1; done; echo "$1 after $((SECONDS - t)) s"; }   # the machine says over its serial port that a command is done
+missed(){ echo "::warning::$1 did not open. The machine said: $(grep -av '^windows: \|^$\|^installed' "$S/serial" | tail -1 | tr -d '\r' | cut -c1-300)"; }   # these come over the internet, so a bad day there only warns
 busy(){ [ "$(convert "boot-test-$1$SUF.jpg" -format '%k' info:)" -gt 500 ]; }   # a real picture, not a blank or text screen
 show(){ [ -z "$GITHUB_ACTIONS" ] || { echo "::group::picture $1"; convert "boot-test-$1$SUF.jpg" -resize 800x -quality 55 jpg:- | base64 -w 200; echo "::endgroup::"; }; } # to see it in the log
 launch(){ m "sendkey meta_l-spc"; window '\*Search' $W || true; for k in $1; do m "sendkey $k"; done; sleep $D; m "sendkey ret"; }
@@ -44,9 +45,9 @@ s = socket.socket(socket.AF_UNIX); s.connect(sys.argv[1]); time.sleep(.2)
 for c in sys.argv[2] + "\n": s.sendall(("sendkey " + (K.get(c) or ("shift-" + c.lower() if c.isupper() else c)) + "\n").encode()); time.sleep(.12)
 P
 }
-  t 'cd /usr/lib/paneos; python3 -c "import system; print(system.install_app('"'org.gnome.Calculator'"'))"; echo installed-1 | sudo tee /dev/ttyS0; clear; flatpak run org.gnome.Calculator'
-  said installed-1 240; window Calculator 60 || echo "::warning::the store app did not open"; shot 6; show 6
-  close; m "sendkey ctrl-c"; sleep 1; t 'clear; python3 -c "import workshop; workshop.install('"'focus-timer'"')"; echo installed-2 | sudo tee /dev/ttyS0; clear; paneos-app run focus-timer'; said installed-2 60; window 'Focus Timer' 60 || echo "::warning::the shelf app did not open"; shot 7; show 7   # from the community shelf, in its own sandbox
-  close; m "sendkey ctrl-c"; sleep 1; t 'clear; sudo apt-get update; sudo apt-get -y install 3dchess ffmpeg; echo installed-3 | sudo tee /dev/ttyS0; clear; paneos-start'; said installed-3 180; sleep $D; for k in f f m p e g; do m "sendkey $k"; done; sleep 3; shot 8; show 8   # apps added in a terminal are in the Start menu
+  t 'cd /usr/lib/paneos; python3 -c "import system; print(system.install_app('"'org.gnome.Calculator'"'))" 2>&1 | tail -1 | sudo tee /dev/ttyS0; echo installed-1 | sudo tee /dev/ttyS0; clear; flatpak run org.gnome.Calculator'
+  said installed-1 240; window Calculator 60 && open=1 || { open=; missed "the store app"; }; shot 6; show 6
+  [ -z "$open" ] || close; m "sendkey ctrl-c"; sleep 1; t 'clear; python3 -c "import workshop; workshop.install('"'focus-timer'"')" 2>&1 | tail -1 | sudo tee /dev/ttyS0; echo installed-2 | sudo tee /dev/ttyS0; clear; paneos-app run focus-timer'; said installed-2 60; window 'Focus Timer' 60 && open=1 || { open=; missed "the shelf app"; }; shot 7; show 7   # from the community shelf, in its own sandbox
+  [ -z "$open" ] || close; m "sendkey ctrl-c"; sleep 1; t 'clear; sudo apt-get update; sudo apt-get -y install 3dchess ffmpeg; echo installed-3 | sudo tee /dev/ttyS0; clear; paneos-start'; said installed-3 180; sleep $D; for k in f f m p e g; do m "sendkey $k"; done; sleep 3; shot 8; show 8   # apps added in a terminal are in the Start menu
 fi
 echo "boot: ok"
