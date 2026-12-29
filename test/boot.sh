@@ -40,7 +40,7 @@ if [ -n "$MEM" ]; then
   launch "t e r m i n a l"; window '\*Terminal' $W
   t(){ python3 - "$S/m" "$1" <<'P'
 import socket, sys, time
-K = {" ": "spc", "-": "minus", "/": "slash", ".": "dot", ";": "semicolon", ",": "comma", "=": "equal", "'": "apostrophe", '"': "shift-apostrophe", "(": "shift-9", ")": "shift-0", "_": "shift-minus", "|": "shift-backslash", "\n": "ret"}
+K = {" ": "spc", "-": "minus", "/": "slash", ".": "dot", ";": "semicolon", ",": "comma", "=": "equal", "'": "apostrophe", '"': "shift-apostrophe", "(": "shift-9", ")": "shift-0", "_": "shift-minus", "|": "shift-backslash", ">": "shift-dot", "&": "shift-7", "\n": "ret"}
 s = socket.socket(socket.AF_UNIX); s.connect(sys.argv[1]); time.sleep(.2)
 for c in sys.argv[2] + "\n": s.sendall(("sendkey " + (K.get(c) or ("shift-" + c.lower() if c.isupper() else c)) + "\n").encode()); time.sleep(.12)
 P
