@@ -26,11 +26,11 @@ def has_icon(i):
 def make_icon(p, name, kept):
     """An icon called apt.PACKAGE: Ubuntu's, or a tile with the app's first letter"""
     for f in sorted(glob.glob(f"/var/lib/swcatalog/icons/*/64x64/{glob.escape(p)}_*.png")):
-        t = f"{ICONS}/64x64/apps/apt.{p}.png"; os.makedirs(os.path.dirname(t), exist_ok=True); open(t, "wb").write(open(f, "rb").read()); os.chmod(t, 0o644); kept.add(t); return "apt." + p
+        t = f"{ICONS}/64x64/apps/apt.{p}.png"; os.makedirs(os.path.dirname(t), exist_ok=True); open(t, "wb").write(open(f, "rb").read()); kept.add(t); return "apt." + p
     c = ("#0a78d4", "#0f9d8a", "#7a5af5", "#d9480f", "#c2255c", "#2f9e44", "#e08e0b", "#4263eb")[zlib.crc32(p.encode()) % 8]; l = next((x for x in name if x.isalnum()), "?").upper(); t = f"{ICONS}/scalable/apps/apt.{p}.svg"; os.makedirs(os.path.dirname(t), exist_ok=True)
-    open(t, "w").write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="4" y="4" width="56" height="56" rx="13" fill="{c}"/><text x="32" y="44" font-family="Selawik,Segoe UI,sans-serif" font-size="34" font-weight="600" text-anchor="middle" fill="#fff">{html.escape(l)}</text></svg>'); os.chmod(t, 0o644); kept.add(t); return "apt." + p
+    open(t, "w").write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="4" y="4" width="56" height="56" rx="13" fill="{c}"/><text x="32" y="44" font-family="Selawik,Segoe UI,sans-serif" font-size="34" font-weight="600" text-anchor="middle" fill="#fff">{html.escape(l)}</text></svg>'); kept.add(t); return "apt." + p
 
-def write(name, lines, kept): f = f"{APPS}/{name}"; os.makedirs(APPS, exist_ok=True); open(f, "w", encoding="utf-8").write("\n".join(lines) + "\n"); os.chmod(f, 0o644); kept.add(f)
+def write(name, lines, kept): f = f"{APPS}/{name}"; os.makedirs(APPS, exist_ok=True); open(f, "w", encoding="utf-8").write("\n".join(lines) + "\n"); kept.add(f)
 
 def main():
     base = set(open(BASE).read().split()); P = {}
@@ -63,5 +63,6 @@ def main():
         if f not in kept and MARK in open(f, errors="replace").read().split("\n"): os.remove(f)
     for f in glob.glob(ICONS + "/*/apps/apt.*"):
         if f not in kept: os.remove(f)
-    os.makedirs(os.path.dirname(OUT), exist_ok=True); open(OUT + ".new", "w").write(json.dumps(menu)); os.chmod(OUT + ".new", 0o644); os.replace(OUT + ".new", OUT); os.path.isdir(ICONS) and os.utime(ICONS); os.path.isdir(APPS) and sh("update-desktop-database", "-q", APPS)
+    os.makedirs(os.path.dirname(OUT), exist_ok=True); open(OUT + ".new", "w").write(json.dumps(menu)); os.replace(OUT + ".new", OUT); os.path.isdir(ICONS) and os.utime(ICONS); os.path.isdir(APPS) and sh("update-desktop-database", "-q", APPS)
+os.umask(0o022)   # menu entries and icons are for everyone on the computer to read
 if os.path.exists(BASE): main()
