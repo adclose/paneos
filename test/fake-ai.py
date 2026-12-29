@@ -3,7 +3,10 @@
 """A stand-in AI service for tests: answers in OpenAI's format and calls the tool its script names.
 Under /flathub it also stands in for the app store. Usage: fake-ai.py PORT"""
 import http.server, json, re, sys, time
-SCRIPT = [  # words in the person's message, tool, arguments, closing words
+TIMER = open("/usr/share/paneos/new-app/main.py").read().replace('Gtk.Label(label="Hello!")', 'Gtk.Label(label="Time to stand up in 30:00")') if __import__("os").path.exists("/usr/share/paneos/new-app/main.py") else ""
+SCRIPT = [
+    ("build this app", [("write", {"filePath": "main.py", "content": TIMER}), ("bash", {"command": "paneos-app check .", "description": "Checks the app"})], None, "Your timer is ready. Press **Try it** to see it."),
+    ("wish", [("paneos_search_apps", {"query": "stand up timer"}), ("paneos_suggest_ways", {"wish": "Remind me to stand up", "existing": "org.gimp.GIMP", "own_app": "A small timer that tells you to stand up every half hour", "os_change": "A stand-up reminder in the taskbar clock", "helps_others": "no", "why": "Not everyone wants reminders, so an app fits better."})], None, "I'd start with the app that already exists."),  # words in the person's message, tool, arguments, closing words
     ("dark", "paneos_change_setting", {"name": "dark_mode", "value": "on"}, "Dark mode is on."),
     ("photo", "paneos_search_apps", {"query": "photo editor"}, "I'd pick **GIMP**: it's free and made by its own developers."),
     ("install gimp", "paneos_install_app", {"id": "org.gimp.GIMP"}, "GIMP is installed. You'll find it in the Start menu."),
@@ -29,7 +32,8 @@ class H(http.server.BaseHTTPRequestHandler):
         user = next((t(m["content"]).lower() for m in reversed(M) if m["role"] == "user"), ""); s = next((x for x in SCRIPT if re.search(x[0], user)), None)
         self.send_response(200); self.send_header("Content-Type", "text/event-stream"); self.end_headers()
         def send(d, f=None): self.wfile.write(("data: " + json.dumps({"id": "x", "object": "chat.completion.chunk", "created": 1, "model": "test", "choices": [{"index": 0, "delta": d, "finish_reason": f}]}) + "\n\n").encode()); self.wfile.flush()
-        if s and last["role"] != "tool": send({"role": "assistant", "tool_calls": [{"index": 0, "id": f"call_{len(LOG)}", "type": "function", "function": {"name": s[1], "arguments": json.dumps(s[2])}}]}); send({}, "tool_calls")
+        i = next(i for i, m in enumerate(reversed(M)) if m["role"] == "user"); done = sum(m["role"] == "tool" for m in M[len(M) - i:]); L = s[1] if s and isinstance(s[1], list) else [(s[1], s[2])] if s else []
+        if done < len(L): send({"role": "assistant", "tool_calls": [{"index": 0, "id": f"call_{len(LOG)}", "type": "function", "function": {"name": L[done][0], "arguments": json.dumps(L[done][1])}}]}); send({}, "tool_calls")
         else:
             words = "That didn't happen." if last["role"] == "tool" and re.search("reject|denied", t(last["content"]).lower()) else s[3] if s else "Hello! What would you like to do?"
             for w in re.findall(r"\S+\s*", words): send({"role": "assistant", "content": w}); time.sleep(.03)

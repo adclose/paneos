@@ -31,6 +31,10 @@ xdg-desktop-portal-gtk
 pkexec
 unattended-upgrades
 ripgrep
+# Create: the sandbox, a hidden screen to test apps on, and pull requests
+bubblewrap
+xvfb
+gh
 cups
 cups-browsed
 cups-filters

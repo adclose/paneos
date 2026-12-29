@@ -65,7 +65,12 @@ def short(h):
             "open_source": bool(h.get("is_free_license")), "installs_last_month": h.get("installs_last_month") or 0, "installed": h["app_id"] in installed_ids()}
 
 def fits(h): return h.get("type") in ("desktop-application", "desktop") and (not h.get("arches") or ARCH in h["arches"])
-def search_apps(query): return {"apps": [short(h) for h in web("/search", {"query": str(query)[:200], "filters": []})["hits"] if fits(h)][:8]}
+def shelf(): import workshop; return workshop   # the community apps
+def ours(id): s = str(id); return s[10:] if s.startswith("community.") and shelf().SLUG.fullmatch(s[10:]) else None
+def search_apps(query):
+    try: own = shelf().find(str(query)[:200])
+    except Problem: own = []
+    return {"apps": own + [short(h) for h in web("/search", {"query": str(query)[:200], "filters": []})["hits"] if fits(h)][:8 - len(own)]}
 def collection(name): return [short(h) for h in web(f"/collection/{name}?page=1&per_page=40")["hits"] if fits(h)][:24]
 
 def installed_ids():
@@ -73,8 +78,8 @@ def installed_ids():
     except Problem: return set()
 
 def list_apps():
-    """Flatpak apps can be removed here; the rest came with PaneOS"""
-    out = []; ids = installed_ids(); seen = set()
+    """Store and community apps can be removed here; the rest came with PaneOS"""
+    out = []; ids = installed_ids() | {"community." + s for s in shelf().installed()}; seen = set()
     for d in (os.path.expanduser("~/.local/share/flatpak/exports/share/applications"), "/var/lib/flatpak/exports/share/applications", os.path.expanduser("~/.local/share/applications"), "/usr/local/share/applications", "/usr/share/applications"):
         for f in sorted(glob.glob(d + "/*.desktop")):
             b = os.path.basename(f)[:-8]
@@ -90,6 +95,10 @@ def list_apps():
 
 def app_info(id):
     if not APP_ID.fullmatch(str(id)): raise Problem(f"“{id}” isn't an app ID.")
+    if s := ours(id):
+        a = next((x for x in shelf().cards() if x["id"] == id), None)
+        if not a: raise Problem("That app isn't on the community shelf.")
+        return a | {"about": a["summary"]}
     a = web("/appstream/" + urllib.parse.quote(id)); v = False
     try: v = bool(web(f"/verification/{urllib.parse.quote(id)}/status").get("verified"))
     except Problem: pass
@@ -103,12 +112,14 @@ def flathub():
 
 def install_app(id):
     if not APP_ID.fullmatch(str(id)): raise Problem(f"“{id}” isn't an app ID.")
+    if s := ours(id): m = shelf().install(s); return {"done": f"{m['name']} is installed and in the Start menu."}
     if id in installed_ids(): return {"done": f"{id} is already installed."}
     progress("app-" + id, "Preparing…"); flathub(); follow(["flatpak", "install", "--user", "-y", "--or-update", "flathub", id], "app-" + id, "Installing…"); menus()
     if id not in installed_ids(): raise Problem(f"{id} wasn't installed.")
     return {"done": f"{named(id)} is installed and in the Start menu."}
 
 def remove_app(id):
+    if s := ours(id): n = named(id); shelf().remove(s); return {"done": f"{n} was removed. Its saved data was kept."}
     if not APP_ID.fullmatch(str(id)) or id not in installed_ids(): raise Problem(f"{id} isn't an app that can be removed here.")
     n = named(id); progress("app-" + id, "Removing…"); follow(["flatpak", "uninstall", "-y", id], "app-" + id, "Removing…"); menus(); return {"done": f"{n} was removed. Its saved data was kept."}
 
@@ -136,7 +147,9 @@ def check_updates():
     except Problem as e: err.append("System updates couldn't be checked. " + str(e)[-200:])
     try: apps = [l.split("\t") for l in run("flatpak", "remote-ls", "--user", "--updates", "--app", "--columns=application,name", timeout=120).splitlines() if l.strip()] if installed_ids() else []
     except Problem as e: err.append("App updates couldn't be checked. " + str(e)[-200:])
-    return {"system": sysup, "apps": [{"id": a[0], "name": a[1] if len(a) > 1 else a[0]} for a in apps], "restart_needed": os.path.exists("/run/reboot-required"), "problems": err}
+    try: com = shelf().updates() if shelf().installed() else []
+    except Problem: com = []
+    return {"system": sysup, "apps": [{"id": a[0], "name": a[1] if len(a) > 1 else a[0]} for a in apps] + com, "restart_needed": os.path.exists("/run/reboot-required"), "problems": err}
 
 def new_release(mine):
     """(version, page) when a newer PaneOS has been published"""
@@ -149,6 +162,7 @@ def new_release(mine):
 def install_updates():
     as_root("upgrade", key="updates", text="Updating the system…")
     if installed_ids(): follow(["flatpak", "update", "--user", "-y"], "updates", "Updating apps…"); menus()
+    for a in shelf().updates() if shelf().installed() else []: shelf().install(ours(a["id"]))
     return {"done": "Everything is up to date." + (" Restart to finish." if os.path.exists("/run/reboot-required") else "")}
 
 def install_package(name):
@@ -310,6 +324,17 @@ def power(action):
     if not c: raise Problem("Choose one of: " + ", ".join(POWER))
     launch(c); return {"done": action}
 
+# ---- something new: which way to get it
+def suggest_ways(wish, existing, own_app, os_change, helps_others, why):
+    """Always in the same order: an app that exists, an app of their own, and last a change to PaneOS, only if it would help many"""
+    found = []
+    for i in dict.fromkeys(re.findall(r"[\w.-]+", str(existing))):
+        if APP_ID.fullmatch(i) and len(found) < 3:
+            try: a = app_info(i); found.append({k: v for k, v in a.items() if k != "about"})
+            except Problem: pass
+    helps = str(helps_others).strip().lower() == "yes" and bool(str(os_change).strip()); c = lambda s, n: str(s).strip()[:n]
+    return {"ways": {"wish": c(wish, 300), "existing": found, "own_app": c(own_app, 300), "os_change": c(os_change, 300), "helps_others": helps, "why": c(why, 400), "best": "existing" if found else "app" if c(own_app, 9) or not helps else "os"}}
+
 # ---- the list itself
 def text(d, **k): return {"type": "string", "description": d} | k
 class A:
@@ -317,6 +342,8 @@ class A:
 ACTIONS = {
     "search_apps": A(search_apps, "Search the app store (Flathub). The person sees the results as cards with Install buttons.", {"query": text("One or a few words, such as 'photo editor' or 'spotify'")}),
     "app_info": A(app_info, "Details of one app in the store.", {"id": text("App ID from search_apps")}),
+    "suggest_ways": A(suggest_ways, "For a wish for something new: shows the person three ways to get it, best first. Search the store before calling it.", {"wish": text("What they want, in their words"), "existing": text("App IDs from search_apps that would do it well, best first, separated by commas. Empty if none."),
+        "own_app": text("One sentence: the small app that could be built for it. Empty if an app couldn't do it."), "os_change": text("One sentence: how PaneOS itself could change. Empty if that makes no sense."), "helps_others": text("Would building it into PaneOS meaningfully help many other users?", enum=["yes", "no"]), "why": text("One sentence on who it would help, or why it isn't for everyone")}),
     "list_apps": A(list_apps, "List the apps on this computer."),
     "install_app": A(install_app, "Install an app from the store.", {"id": text("Exact app ID from search_apps. Never guess it.")}, True),
     "remove_app": A(remove_app, "Remove an installed store app.", {"id": text("App ID from list_apps, with removable true")}, True),
@@ -350,8 +377,9 @@ def describe(name, args, look_up=True):
             try: i = app_info(g("id"))
             except (Problem, KeyError): pass
         n = i.get("name") or g("id"); by = f"By {i['developer']}. " if i.get("developer") else ""
+        if ours(g("id")): kind = f"A community app, checked by PaneOS's maintainers. It can use {i.get('can_use', 'only what it lists')}. "; return {"title": f"{'Remove' if name == 'remove_app' else 'Install'} {n}?", "text": "Its saved data is kept." if name == "remove_app" else by + kind, "yes": "Remove" if name == "remove_app" else "Install", "icon": i.get("icon", "")}
         if name == "remove_app": return {"title": f"Remove {n}?", "text": f"{g('id')}. Its saved data is kept.", "yes": "Remove", "icon": i.get("icon", "")}
-        return {"title": f"Install {n}?", "text": by + (("Verified: published by its developer. " if i["verified"] else "Not verified: packaged by someone other than its developer, or not checked. ") if i else "Its details couldn't be looked up. ") + g("id"), "yes": "Install", "icon": i.get("icon", "")}
+        return {"title": f"Install {n}?", "text": by + (("Verified: published by its developer. " if i["verified"] else "Not verified: packaged by someone other than its developer, or not checked. ") if i else "Its details couldn't be looked up. ") + ("" if not i or i["open_source"] else "Closed source: its code can't be checked by others. ") + g("id"), "yes": "Install", "icon": i.get("icon", "")}
     if name == "change_setting":
         s = SETTINGS.get(g("name"))
         try: v = worded(g("name"), clean(g("name"), a.get("value"))); o = worded(g("name"), s.get())

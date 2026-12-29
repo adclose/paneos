@@ -1,0 +1,45 @@
+{
+ "$schema": "https://opencode.ai/config.json",
+ "share": "disabled",
+ "autoupdate": false,
+ "snapshot": false,
+ "default_agent": "builder",
+ "permission": {
+  "*": "deny",
+  "read": "allow",
+  "edit": "allow",
+  "glob": "allow",
+  "grep": "allow",
+  "list": "allow",
+  "bash": "allow",
+  "todowrite": "allow",
+  "webfetch": "ask",
+  "websearch": "ask",
+  "external_directory": "deny",
+  "doom_loop": "ask"
+ },
+ "agent": {
+  "builder": {
+   "mode": "primary",
+   "description": "Builds apps and PaneOS changes",
+   "prompt": "{file:./builder.md}",
+   "permission": {
+    "*": "deny",
+    "read": "allow",
+    "edit": "allow",
+    "glob": "allow",
+    "grep": "allow",
+    "list": "allow",
+    "bash": "allow",
+    "todowrite": "allow",
+    "webfetch": "ask",
+    "websearch": "ask",
+    "external_directory": "deny",
+    "doom_loop": "ask"
+   }
+  },
+  "title": {
+   "disable": true
+  }
+ }
+}

@@ -1,0 +1,7 @@
+# Offers updates of the pinned pipeline tools as pull requests
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: {interval: weekly}
+    groups: {actions: {patterns: ['*']}}

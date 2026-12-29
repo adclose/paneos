@@ -13,7 +13,7 @@ what = sys.argv[1]; HERE = os.path.dirname(os.path.abspath(__file__))
 
 class Chat:
     """Asks one thing and records each request for permission and each result"""
-    def __init__(self, reply): self.reply = reply; self.asked = []; self.results = []; self.text = ""; self.errors = []; self.idle = threading.Event(); self.s = opencode.Server(self.event); self.s.start()
+    def __init__(self, reply, project=None): self.reply = reply; self.asked = []; self.results = []; self.text = ""; self.errors = []; self.idle = threading.Event(); self.agent = "builder" if project else "paneos"; self.s = opencode.Server(self.event, project); self.s.start()
     def event(self, e):
         t, p = e["type"], e["properties"]
         if t == "permission.asked": self.asked.append(p["permission"]); threading.Thread(target=self.s.api, args=("POST", f"/permission/{p['id']}/reply", {"reply": self.reply})).start()
@@ -23,7 +23,7 @@ class Chat:
         elif t == "session.idle": self.idle.set()
     def ask(self, q, m, wait=120):
         self.asked.clear(); self.results.clear(); self.idle.clear(); i = self.s.session("test")
-        self.s.api("POST", f"/session/{i}/prompt_async", {"agent": "paneos", "model": {"providerID": m[0], "modelID": m[1]}, "parts": [{"type": "text", "text": q}]}); done = self.idle.wait(wait); time.sleep(.5); return done
+        self.s.api("POST", f"/session/{i}/prompt_async", {"agent": self.agent, "model": {"providerID": m[0], "modelID": m[1]}, "parts": [{"type": "text", "text": q}]}); done = self.idle.wait(wait); time.sleep(.5); return done
 
 if what == "rules":
     fake = subprocess.Popen([sys.executable, HERE + "/fake-ai.py", "4700"]); F = "/tmp/paneos-bash-ran"
@@ -50,7 +50,12 @@ elif what == "store":
     system.flathub(); print(system.run("flatpak", "remote-info", "--user", "flathub", "org.gimp.GIMP", timeout=180).splitlines()[:3])
 elif what == "live":
     c = Chat("reject"); L = c.s.models(); print("free models:", [x[1] for x in L if x[3]]); m = c.s.pick(); print("chosen:", m); assert m and m[3]
-    for q, want in (("Turn on dark mode", "paneos_change_setting"), ("Find me a good free photo editor", "paneos_search_apps"), ("Please install GIMP", "paneos_install_app")):
+    for q, want in (("Turn on dark mode", "paneos_change_setting"), ("Find me a good free photo editor", "paneos_search_apps"), ("Please install GIMP", "paneos_install_app"), ("I wish I had something that reminds me to drink water every hour", "paneos_suggest_ways")):
         t = time.time(); done = c.ask(q, m, 180); print(f"{q!r}: {time.time() - t:.0f}s done={done} asked={c.asked} used={[(r[0], r[1]) for r in c.results]} said={c.text[:200]!r} errors={c.errors}", flush=True); assert any(r[0] == want for r in c.results), q
     c.s.stop()
+elif what == "build":
+    import workshop
+    c = Chat("reject"); m = c.s.pick(); c.s.stop(); p = workshop.new_app("Tip splitter", "Split a restaurant bill"); print("building with", m[2]); c = Chat("reject", p["slug"]); t = time.time()
+    done = c.ask("Build this app: type a bill, a tip in percent and a number of people, and see what each person pays. Give it a short, clear name in app.json, and a summary.", m, 480); d = workshop.folder(p["slug"]); print(f"{time.time() - t:.0f}s done={done} asked={c.asked} used={[r[0] for r in c.results]} said={c.text[:300]!r} errors={c.errors}")
+    print("name:", workshop.manifest(d)["name"], "| files:", workshop.ready(p["slug"])["files"]); c.s.stop(); assert open(d + "/main.py").read() != open("/usr/share/paneos/new-app/main.py").read()
 print(f"assistant {what}: ok")

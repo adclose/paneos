@@ -40,7 +40,7 @@ for r in L:
     if not os.path.exists(f):
         # a 3840-pixel copy is enough unless the picture is a wide panorama; then the original is needed for its height
         small = ii["width"] > 3840 and ii["height"] * 3840 / ii["width"] >= H; b = get(ii["thumburl"] if small else ii["url"])
-        if not small and hashlib.sha1(b).hexdigest() != r["sha1"]: sys.exit(f"{r['name']}: damaged download")
+        if not small and hashlib.sha1(b, usedforsecurity=False).hexdigest() != r["sha1"]: sys.exit(f"{r['name']}: damaged download")
         crop(Image.open(io.BytesIO(b)), float(r["x"]), float(r["y"])).save(f + ".part", "JPEG", quality=87, optimize=True, progressive=True); os.rename(f + ".part", f); time.sleep(1)
     Image.open(f).resize((472, 266), Image.LANCZOS).save(os.path.join(OUT, "thumbs", r["name"] + ".jpg"), "JPEG", quality=82)
     print(r["name"], os.path.getsize(f) // 1024, "KB", flush=True)

@@ -16,7 +16,7 @@ cp dpkg-excludes "$R/etc/dpkg/dpkg.cfg.d/90paneos"; rm -f "$R"/etc/dpkg/dpkg.cfg
 cp sources-$ARCH.list "$R/etc/apt/sources.list"
 cp -a themes/. "$R/usr/share/themes/"; cp -a icons/. "$R/usr/share/icons/"
 fi
-cp -rP --no-preserve=ownership overlay/. "$R/"; chmod 755 "$R"/usr/bin/paneos-* "$R"/usr/local/bin/* "$R"/usr/lib/paneos/{admin,refresh,mcp,shell/bash}; rm -rf "$R/usr/lib/paneos/__pycache__"
+cp -rP --no-preserve=ownership overlay/. "$R/"; chmod 755 "$R"/usr/bin/paneos-* "$R"/usr/local/bin/* "$R"/usr/lib/paneos/{admin,refresh,mcp,shell/bash,shell/build/bash}; rm -rf "$R/usr/lib/paneos/__pycache__"
 mkdir -p "$R/usr/share/doc/paneos"; cp -r LICENSE THIRD-PARTY.md licenses "$R/usr/share/doc/paneos/"
 # rustyfiles package
 cp "$DEB" "$R/tmp/rf.deb"; chroot "$R" dpkg -i /tmp/rf.deb; rm "$R/tmp/rf.deb"
@@ -60,9 +60,9 @@ nm org.gnome.DejaDup Backup; nm mpv "Media Player"; nm system-config-printer Pri
 # identity
 cat > "$R/etc/os-release" <<X
 NAME="PaneOS"
-PRETTY_NAME="PaneOS 1.4 (based on Ubuntu 26.04 LTS)"
+PRETTY_NAME="PaneOS 1.5 (based on Ubuntu 26.04 LTS)"
 VERSION_ID="26.04"
-PANEOS_VERSION=1.4
+PANEOS_VERSION=1.5
 VERSION_CODENAME=resolute
 UBUNTU_CODENAME=resolute
 ID=paneos

@@ -1,0 +1,61 @@
+# The store's rules and threat scanning, for community apps and for PaneOS itself: on every push and pull request, and once a week.
+# The checking code comes from main, so a pull request can't change the checks it has to pass.
+name: Checks
+on:
+  push: {branches: [main]}
+  pull_request:
+  schedule: [{cron: '23 9 * * 1'}]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rules:
+    name: Store rules and threats
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {path: new, fetch-depth: 0, persist-credentials: false}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {path: main, ref: main, persist-credentials: false}
+      - name: Tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends bubblewrap xvfb python3-venv python3-gi python3-gi-cairo gir1.2-gtk-3.0 librsvg2-common clamav clamav-freshclam shellcheck
+          sudo sysctl -q kernel.apparmor_restrict_unprivileged_userns=0
+          python3 -m venv ~/bandit; ~/bandit/bin/pip install -q --require-hashes --only-binary=:all: -r main/.github/bandit.txt; echo ~/bandit/bin >> "$GITHUB_PATH"
+      - name: Open code, open dependencies, nothing hidden
+        run: |
+          [ -z "$BASE" ] || git -C new diff --name-only "$BASE...HEAD" > changed.txt
+          /usr/bin/python3 main/test/shelf.py new $([ -z "$BASE" ] || echo changed.txt)
+        env: {BASE: '${{ github.event.pull_request.base.sha }}'}
+      - name: Risky code
+        run: |
+          cd new; P=$(git ls-files | while read -r f; do case $f in *.py) echo "$f";; *) [ -f "$f" ] && head -c 60 "$f" | tr -d '\0' | grep -q '^#!.*python' && echo "$f";; esac; done)
+          bandit -q -lll -ii $P
+          [ -z "$(git ls-files 'apps/*.py')" ] || bandit -q -ll $(git ls-files 'apps/*.py')
+          shellcheck -S error $(git ls-files | while read -r f; do [ -f "$f" ] && head -c 60 "$f" | tr -d '\0' | grep -qE '^#!.*/(ba)?sh' && echo "$f"; done)
+      - name: Viruses and other malware
+        run: |
+          sudo systemctl stop clamav-freshclam 2>/dev/null || true; sudo freshclam --quiet || sudo freshclam
+          clamscan -r -i --exclude-dir='/\.git$' --max-filesize=200M new
+  codeql:
+    name: Security holes (${{ matrix.language }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix: {language: [python, c-cpp, actions]}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - name: Give the Python programs a name the scanner knows
+        if: matrix.language == 'python'
+        run: git ls-files overlay | while read -r f; do [ -f "$f" ] && [ ! -L "$f" ] && head -c 60 "$f" | tr -d '\0' | grep -q '^#!.*python' && cp "$f" "$f.py"; done || true
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with: {languages: '${{ matrix.language }}', build-mode: none, queries: security-extended}
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with: {category: 'language:${{ matrix.language }}'}

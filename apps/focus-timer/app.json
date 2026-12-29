@@ -1,0 +1,9 @@
+{
+  "name": "Focus Timer",
+  "summary": "Work in calm 25-minute stretches with short breaks",
+  "version": "1.0",
+  "author": "Close Group LLC",
+  "license": "GPL-3.0-or-later",
+  "permissions": [],
+  "hosts": []
+}

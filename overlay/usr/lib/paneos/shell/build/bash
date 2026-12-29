@@ -1,0 +1,5 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The shell for commands the AI runs while building: only the project can be written, there is no internet, and the AI account's key is out of sight
+P=${PANEOS_PROJECT:?}; exec bwrap --unshare-user --unshare-net --unshare-ipc --die-with-parent --ro-bind / / --bind /proc /proc --tmpfs /tmp --tmpfs "$HOME" --bind "$P" "$P" --ro-bind "$P/.git" "$P/.git" --tmpfs /run --dir /run/me --dev /dev \
+  --clearenv --setenv PATH /usr/local/bin:/usr/bin:/bin --setenv HOME /tmp --setenv LANG "${LANG:-C.UTF-8}" --setenv TERM dumb --setenv XDG_RUNTIME_DIR /run/me --setenv PANEOS_BOX 1 --setenv PYTHONDONTWRITEBYTECODE 1 --setenv GIT_OPTIONAL_LOCKS 0 --chdir "$PWD" /bin/bash "$@"

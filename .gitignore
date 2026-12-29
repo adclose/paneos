@@ -11,3 +11,5 @@ wallpapers/parts/
 photos/out/
 photos/sheet-*.jpg
 __pycache__/
+sources.txt
+sources-arm64.txt

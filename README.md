@@ -31,6 +31,14 @@ Win+C, or type a request in the Win+Space box: "find me a photo editor", "make t
 
 AI makes mistakes. Read the card before you click Allow, above all for commands.
 
+## Create: make PaneOS do something new
+Say what you wish the computer could do. The Assistant suggests, in this order: an app that **already exists**, an app **of your own** that the AI builds while you watch, or, if it would really help many people, a **change to PaneOS** itself.
+
+- **Try it at once.** Apps and changes run in a sandbox, so nothing on your computer is touched.
+- **Share it.** One button checks it, signs you in to GitHub and opens a pull request. Accepted apps appear in everyone's Apps page.
+- **Improve what others made.** Every shared app has an Improve button, and Create itself is part of what can be improved.
+- **Open and scanned.** Shared apps must have open code and open dependencies, and are scanned for threats, on your computer and again on GitHub. PaneOS holds itself to the same checks. See the [rules](apps/README.md) and [how to contribute](CONTRIBUTING.md).
+
 ## What's in it
 | Windows-style | |
 |---|---|
@@ -94,6 +102,7 @@ Options go before `./image.sh`: `TZONE=Europe/London` changes the time zone (def
 |---|---|
 | Installed packages | `packages.txt`, and `packages-amd64.txt` or `packages-arm64.txt` for one kind of processor |
 | Start menu, search, corners, installer | `overlay/usr/bin/` |
+| Building, checking and sharing apps | `overlay/usr/lib/paneos/workshop.py`, `storecheck.py` |
 | What the Assistant can do, and its instructions | `overlay/usr/lib/paneos/system.py`, `overlay/etc/paneos/assistant/` |
 | Taskbar style | `overlay/etc/skel/.config/gtk-3.0/gtk.css` |
 | RustyFiles defaults | `overlay/etc/skel/.config/rustyfiles/settings.toml` |

@@ -6,11 +6,14 @@ Exec=paneos-assistant
 Icon=paneos-assistant
 StartupWMClass=paneos-assistant
 Categories=System;Settings;
-Keywords=store;software;install;apps;updates;ai;help;opencode;settings;
-Actions=apps;updates;
+Keywords=create;build;make;store;software;install;apps;updates;ai;help;opencode;settings;
+Actions=apps;create;updates;
 [Desktop Action apps]
 Name=Apps
 Exec=paneos-assistant --apps
+[Desktop Action create]
+Name=Create
+Exec=paneos-assistant --create
 [Desktop Action updates]
 Name=Updates
 Exec=paneos-assistant --updates

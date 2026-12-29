@@ -1,9 +1,11 @@
-# Builds both ISOs (Intel/AMD and ARM) on every push. To publish: Actions > Build ISO > Run workflow, and enter a version such as v1.4.
+# Builds both ISOs (Intel/AMD and ARM) on every push and pull request. To publish: Actions > Build ISO > Run workflow, and enter a version such as v1.4.
 name: Build ISO
 on:
   push:
     branches: [main]
-    paths-ignore: ['**.md', '*.png', '*.jpg']
+    paths-ignore: ['**.md', '*.png', '*.jpg', 'apps/**', '.github/workflows/checks.yml', '.github/dependabot.yml']
+  pull_request:
+    paths-ignore: ['**.md', '*.png', '*.jpg', 'apps/**', '.github/workflows/checks.yml', '.github/dependabot.yml']
   workflow_dispatch:
     inputs:
       version:
@@ -12,6 +14,9 @@ on:
         default: ''
 permissions:
   contents: read
+concurrency:
+  group: build-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 jobs:
   build:
     name: ${{ matrix.arch }}
@@ -24,12 +29,12 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends mmdebstrap xorriso squashfs-tools mtools dosfstools grub-common gcc curl imagemagick python3-pil ${{ matrix.tools }}
-      - uses: actions/cache/restore@v6
+          sudo apt-get install -y --no-install-recommends mmdebstrap xorriso squashfs-tools mtools dosfstools grub-common gcc curl imagemagick python3-pil bubblewrap clamav clamav-freshclam ${{ matrix.tools }}
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: rf
         if: matrix.arch == 'arm64'
         with:
@@ -40,32 +45,38 @@ jobs:
         run: |
           sudo apt-get install -y --no-install-recommends build-essential pkg-config libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev libfreetype-dev libfontconfig1-dev
           ./rustyfiles.sh
-      - uses: actions/cache/save@v6
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: matrix.arch == 'arm64' && steps.rf.outputs.cache-hit != 'true'
         with:
           path: debs/rustyfiles_*_arm64.deb
           key: rustyfiles-arm64-${{ hashFiles('rustyfiles.sh') }}
       - name: Base system
         run: sudo ./base.sh
-      - uses: actions/cache/restore@v6
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: photos/out
           key: photos-${{ hashFiles('photos/photos.tsv', 'photos/fetch.py') }}
       - name: ISO
         run: sudo ./image.sh
-      - uses: actions/cache/save@v6
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: matrix.arch == 'amd64'
         continue-on-error: true
         with:
           path: photos/out
           key: photos-${{ hashFiles('photos/photos.tsv', 'photos/fetch.py') }}
+      - name: Open sources and known threats
+        run: |
+          sudo python3 test/packages.py work/root packages-manifest*.txt sources${{ matrix.arch == 'arm64' && '-arm64' || '' }}.txt
+          sudo systemctl stop clamav-freshclam 2>/dev/null || true; sudo freshclam --quiet || sudo freshclam
+          clamscan -r -i --max-filesize=600M --max-scansize=1200M work/root/usr/local/bin work/root/opt work/root/usr/bin/rustyfiles work/root/usr/lib/paneos work/root/usr/share/paneos debs
       # before the tests, so the ISO can be downloaded while they run; a release still waits for them to pass
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: paneos-${{ matrix.arch }}
           path: |
             paneos*.iso
             packages-manifest*.txt
+            sources*.txt
           retention-days: 7
           compression-level: 0
           if-no-files-found: error
@@ -73,7 +84,7 @@ jobs:
         run: sudo ./test/apps.sh
       - name: Boot test
         run: sudo --preserve-env=GITHUB_ACTIONS ./test/boot.sh
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: boot-test-${{ matrix.arch }}
           path: boot-test-*.jpg
@@ -86,11 +97,11 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: RELEASE_NOTES.md
           sparse-checkout-cone-mode: false
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: paneos-*
           merge-multiple: true
@@ -100,4 +111,4 @@ jobs:
           VERSION: ${{ inputs.version }}
         run: |
           sha256sum paneos.iso paneos-arm64.iso | tee SHA256SUMS
-          gh release create "$VERSION" --target "$GITHUB_SHA" --title "PaneOS $VERSION" --notes-file RELEASE_NOTES.md paneos.iso paneos-arm64.iso SHA256SUMS packages-manifest.txt packages-manifest-arm64.txt
+          gh release create "$VERSION" --target "$GITHUB_SHA" --title "PaneOS $VERSION" --notes-file RELEASE_NOTES.md paneos.iso paneos-arm64.iso SHA256SUMS packages-manifest.txt packages-manifest-arm64.txt sources.txt sources-arm64.txt
