@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """PaneOS hot corners: resting the pointer in a screen corner runs a command.
 Defaults in /etc/xdg/paneos/corners.conf; copy it to ~/.config/paneos/corners.conf to change them."""
-import os, configparser, subprocess
+import os, configparser, shlex, subprocess
 import gi
 for n, v in (("Gdk", "3.0"), ("Gtk", "3.0"), ("Wnck", "3.0")): gi.require_version(n, v)
 from gi.repository import Gdk, Gtk, GLib, Wnck
@@ -29,7 +29,7 @@ def tick():
             w = screen.get_active_window(); busy = root.get_device_position(pointer)[3] & BUTTONS
             if cmds.get(now, "").strip() and not busy and not (w and w.is_fullscreen()):
                 if cmds[now].strip() == "desktop": screen.toggle_showing_desktop(not screen.get_showing_desktop())
-                else: subprocess.Popen(cmds[now], shell=True, start_new_session=True)
+                else: subprocess.Popen(shlex.split(cmds[now]), start_new_session=True)
     return True
 
 GLib.timeout_add(80, tick); Gtk.main()
