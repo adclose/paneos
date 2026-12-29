@@ -286,7 +286,7 @@ def try_change(slug, program):
     if program not in programs(slug): raise Problem("That program can't be tried here.")
     k = f"{STATE}/{slug}/try"; os.makedirs(k, exist_ok=True); o = f"{STATE}/{slug}/layer"; shutil.rmtree(o, ignore_errors=True)
     for n, b in changed(slug).items():
-        if n.startswith("overlay/usr/") and b is not None: f = f"{o}/{n[12:]}"; os.makedirs(os.path.dirname(f), exist_ok=True); open(f, "wb").write(b); os.chmod(f, 0o755)
+        if n.startswith("overlay/usr/") and b is not None: f = f"{o}/{n[12:]}"; os.makedirs(os.path.dirname(f), exist_ok=True); open(f, "wb").write(b); os.chmod(f, 0o700)
     return base() + screen() + ["--overlay-src", "/usr", "--overlay-src", o, "--ro-overlay", "/usr", "--bind", k, "/home/me", "--setenv", "HOME", "/home/me", "--setenv", "XDG_CURRENT_DESKTOP", "XFCE", "--chdir", "/home/me", "sh", "-c", 'cp -rn /etc/skel/. . 2>/dev/null; exec dbus-run-session -- "/usr/bin/$0"', program]
 
 # ---- what changed, and sending it
