@@ -4,17 +4,18 @@
 1. Open dependencies: every package comes from Ubuntu's open archives (main or universe), or is one of the few named below, all with public source.
    Writes where each one's source is to SOURCES_OUT. Firmware is the exception: devices need it, and most of it exists only in compiled form.
 2. Known threats: looks up every package in the public OSV database (osv.dev) and stops the build if a security fix is out that isn't in the ISO."""
-import json, re, subprocess, sys, time, urllib.request
+import json, os, re, subprocess, sys, tempfile, time, urllib.request
 root, manifest, out = sys.argv[1:]; ECO = "Ubuntu:26.04:LTS"
 OTHER = {"brave-browser": "https://github.com/brave/brave-browser", "brave-keyring": "https://github.com/brave/brave-core", "rustyfiles": "https://github.com/gelenmedya/rustyfiles"}
 EXTRA = [("opencode", "opencode-ai", "https://github.com/anomalyco/opencode"), ("Fluent icon theme", None, "https://github.com/vinceliuice/Fluent-icon-theme"), ("Fluent GTK theme", None, "https://github.com/vinceliuice/Fluent-gtk-theme")]
 P = [l.rstrip("\n").split("\t") for l in open(manifest)]; bad = []
-pol = subprocess.run(["chroot", root, "sh", "-c", "for f in /var/lib/apt/lists/*Packages*; do [ -e \"$f\" ] && echo have && break; done"], capture_output=True, text=True).stdout
-if "have" not in pol: subprocess.run(["chroot", root, "apt-get", "-qq", "update"], check=True)
+# fresh package lists, fetched by this machine's apt for the system in ROOT, and kept out of ROOT
+T = tempfile.mkdtemp(); os.makedirs(T + "/lists/partial"); r_ = os.path.abspath(root); APT = [x for o in (f"Dir::Etc={r_}/etc/apt", f"Dir::State::lists={T}/lists", f"Dir::State::status={r_}/var/lib/dpkg/status", f"Dir::Cache={T}", "APT::Sandbox::User=root", "Acquire::Languages=none") for x in ("-o", o)]
+subprocess.run(["apt-get", *APT, "-qq", "update"], check=True)
 where = {}
 for i in range(0, len(P), 200):
     n = None
-    for l in subprocess.run(["chroot", root, "apt-cache", "policy", *[p[0] for p in P[i:i + 200]]], capture_output=True, text=True, check=True, env={"LC_ALL": "C", "PATH": "/usr/sbin:/usr/bin:/sbin:/bin"}).stdout.splitlines():
+    for l in subprocess.run(["apt-cache", *APT, "policy", *[p[0] for p in P[i:i + 200]]], capture_output=True, text=True, check=True, env={"LC_ALL": "C", "PATH": "/usr/sbin:/usr/bin:/sbin:/bin"}).stdout.splitlines():
         if l and not l[0].isspace(): n = l.rstrip(":"); mine = False
         elif l.startswith(" ***"): mine = True
         elif l.startswith("     ") and not l.startswith("        "): mine = False
@@ -33,6 +34,8 @@ with open(out, "w") as o:
 print(f"{len(P)} packages, sources listed in {out}")
 old = [x for x in bad if "an update is out" in x]; hard = [x for x in bad if x not in old]
 for x in old[:10]: print("::warning::" + x)
+if len(old) > 25: hard.append(f"{len(old)} packages aren't in the archives' lists, so their source can't be confirmed")   # a few may have been updated since the ISO was made
+print(f"{sum(1 for l in open(out) if 'launchpad.net' in l) - len(old)} confirmed in Ubuntu's open archives, {sum(p[0].split(':')[0] in OTHER for p in P)} from elsewhere with public source, {len(old)} updated since")
 
 def ask(url, d):
     for wait in (3, 10, 30, None):

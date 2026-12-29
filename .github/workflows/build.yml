@@ -81,7 +81,7 @@ jobs:
           compression-level: 0
           if-no-files-found: error
       - name: Apps start
-        run: sudo ./test/apps.sh
+        run: sudo sysctl -q kernel.apparmor_restrict_unprivileged_userns=0; sudo ./test/apps.sh
       - name: Boot test
         run: sudo --preserve-env=GITHUB_ACTIONS ./test/boot.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
