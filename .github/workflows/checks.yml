@@ -58,4 +58,5 @@ jobs:
       - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with: {languages: '${{ matrix.language }}', build-mode: none, queries: security-extended}
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
-        with: {category: 'language:${{ matrix.language }}'}
+        with: {category: 'language:${{ matrix.language }}', output: '${{ runner.temp }}/found'}
+      - run: python3 test/findings.py "$RUNNER_TEMP/found"
