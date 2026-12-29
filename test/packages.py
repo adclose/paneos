@@ -11,7 +11,7 @@ EXTRA = [("opencode", "opencode-ai", "https://github.com/anomalyco/opencode"), (
 P = [l.rstrip("\n").split("\t") for l in open(manifest)]; bad = []
 # fresh package lists, fetched by this machine's apt for the system in ROOT, and kept out of ROOT
 T = tempfile.mkdtemp(); os.makedirs(T + "/lists/partial"); r_ = os.path.abspath(root); shutil.copytree(r_ + "/etc/apt", T + "/apt", symlinks=True, ignore=shutil.ignore_patterns("*brave*"))   # Brave is in OTHER
- APT = [x for o in (f"Dir::Etc={T}/apt", f"Dir::State::lists={T}/lists", f"Dir::State::status={r_}/var/lib/dpkg/status", f"Dir::Cache={T}", "APT::Sandbox::User=root", "Acquire::Languages=none") for x in ("-o", o)]
+APT = [x for o in (f"Dir::Etc={T}/apt", f"Dir::State::lists={T}/lists", f"Dir::State::status={r_}/var/lib/dpkg/status", f"Dir::Cache={T}", "APT::Sandbox::User=root", "Acquire::Languages=none") for x in ("-o", o)]
 subprocess.run(["apt-get", *APT, "-qq", "update"], check=True)
 where = {}; ubuntu = 0
 for i in range(0, len(P), 200):

@@ -32,6 +32,7 @@ jobs:
       - name: Risky code
         run: |
           cd new; kind(){ git ls-files | while read -r f; do if [ -f "$f" ] && { [[ $f == *$2 ]] || head -c 60 "$f" | tr -d '\0' | grep -qE "$1"; }; then echo "$f"; fi; done; }
+          for f in $(kind '^#!.*python' .py); do python3 -c 'import ast, sys; ast.parse(open(sys.argv[1]).read(), sys.argv[1])' "$f"; done
           bandit -q -lll -ii $(kind '^#!.*python' .py)
           [ -z "$(git ls-files 'apps/*.py')" ] || bandit -q -ll $(git ls-files 'apps/*.py')
           shellcheck -S error $(kind '^#!.*/(ba)?sh' .sh)
