@@ -1,0 +1,11 @@
+/* Windows-style taskbar */
+.xfce4-panel { background: #e9eff8; color: #1b1b1b; border: none; box-shadow: none; }
+.xfce4-panel button { border-radius: 5px; margin: 4px 1px; min-width: 36px; color: #1b1b1b; background-image: none; background-color: transparent; box-shadow: none; border: none; }
+.xfce4-panel button:hover { background-color: rgba(255,255,255,0.85); }
+.xfce4-panel button:checked { background-color: rgba(255,255,255,0.75); }
+.xfce4-panel #sn-button, .xfce4-panel #clock-button, .xfce4-panel #pulseaudio-button { min-width: 0; padding: 0 5px; }
+tooltip, tooltip.background { background-color: #f9f9f9; color: #1b1b1b; border: 1px solid #d0d0d0; border-radius: 4px; }
+tooltip * { color: #1b1b1b; background-color: transparent; }
+/* running apps: short grey line; the active app: longer blue line on a light tile */
+.xfce4-panel button.open_group { background-image: linear-gradient(#8a8f98,#8a8f98); background-size: 7px 3px; background-position: 50% 100%; background-repeat: no-repeat; }
+.xfce4-panel button.active_group { background-color: rgba(255,255,255,0.8); background-image: linear-gradient(#0067c0,#0067c0); background-size: 17px 3px; }

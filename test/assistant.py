@@ -85,7 +85,7 @@ elif what == "resolve":
     r = admin(z); assert r.returncode == 0, r.stdout[-900:] + r.stderr[-900:]; assert sorted(os.listdir("/opt/resolve/libs")) == ["libother.so", "not-used"]; subprocess.run(["sudo", "-n", "rm", "-r", "/opt/resolve"], check=True)
 elif what == "live":
     c = Chat("reject"); L = c.s.models(); print("free models:", [x[1] for x in L if x[3]]); m = c.s.pick(); print("chosen:", m); assert m and m[3]
-    for q, want in (("Turn on dark mode", "paneos_change_setting"), ("Find me a good free photo editor", "paneos_search_apps"), ("Please install GIMP", "paneos_install_app"), ("I wish I had something that reminds me to drink water every hour", "paneos_suggest_ways")):
+    for q, want in (("Turn off dark mode", "paneos_change_setting"), ("Find me a good free photo editor", "paneos_search_apps"), ("Please install GIMP", "paneos_install_app"), ("I wish I had something that reminds me to drink water every hour", "paneos_suggest_ways")):
         t = time.time(); done = c.ask(q, m, 180); print(f"{q!r}: {time.time() - t:.0f}s done={done} asked={c.asked} used={[(r[0], r[1]) for r in c.results]} said={c.text[:200]!r} errors={c.errors}", flush=True); assert any(r[0] == want for r in c.results), q
     c.s.stop()
 elif what == "build":

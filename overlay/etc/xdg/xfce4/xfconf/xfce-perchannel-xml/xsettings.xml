@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <channel name="xsettings" version="1.0">
   <property name="Net" type="empty">
-    <property name="ThemeName" type="string" value="Fluent-round-Light"/>
-    <property name="IconThemeName" type="string" value="Fluent-light"/>
+    <property name="ThemeName" type="string" value="Fluent-round-Dark"/>
+    <property name="IconThemeName" type="string" value="Fluent-dark"/>
   </property>
   <property name="Xft" type="empty">
     <property name="Antialias" type="int" value="1"/><property name="Hinting" type="int" value="1"/>

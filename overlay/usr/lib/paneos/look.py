@@ -18,7 +18,7 @@ def tint(css, dark=None):
 
 def set_dark(on):
     s, i = ("Fluent-round-Dark", "Fluent-dark") if on else ("Fluent-round-Light", "Fluent-light")
-    f = os.path.expanduser("~/.config/gtk-3.0/gtk.css"); src = "/etc/skel/.config/gtk-3.0/gtk.css"
+    f = os.path.expanduser("~/.config/gtk-3.0/gtk.css"); src = "/usr/share/paneos/taskbar.css"
     # the taskbar's style: rewritten only while it is still one of ours, so a person's own style is kept
     try:
         light = open(src, "rb").read(); now = open(f, "rb").read() if os.path.exists(f) else light
@@ -27,6 +27,9 @@ def set_dark(on):
     for c, p, v in (("xsettings", "/Net/ThemeName", s), ("xsettings", "/Net/IconThemeName", i), ("xfwm4", "/general/theme", s)): subprocess.run(["xfconf-query", "-c", c, "-p", p, "-n", "-t", "string", "-s", v], capture_output=True)
     subprocess.run(["gsettings", "set", "org.gnome.desktop.interface", "color-scheme", "prefer-dark" if on else "prefer-light"], capture_output=True)
     try: subprocess.run(["dconf", "write", "/org/libreoffice/registry/org.openoffice.Office.Common/Misc/SymbolStyle", "'colibre_dark'" if on else "'colibre'"], capture_output=True)   # LibreOffice's toolbar icons
+    except OSError: pass
+    f = os.path.expanduser("~/.config/rustyfiles/settings.toml")   # RustyFiles has a theme of its own; it shows the change when it's opened next
+    try: t = open(f, encoding="utf-8").read(); open(f, "w", encoding="utf-8").write(re.sub(r'(?m)^icon_theme_pack = "Fluent-(light|dark)"', f'icon_theme_pack = "{i}"', re.sub(r'(?m)^theme = "(light|dark)"', f'theme = "{"dark" if on else "light"}"', t)))
     except OSError: pass
     subprocess.run(["xfce4-panel", "-r"], capture_output=True)
     for d in ("paneos-start", "paneos-search"):   # these stay resident, so start them again with the new colors

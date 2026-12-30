@@ -9,7 +9,7 @@ network-manager wpasupplicant network-manager-applet pipewire-pulse wireplumber 
 xserver-xorg-core xserver-xorg-input-libinput x11-xserver-utils xinit xinput libgl1-mesa-dri mesa-vulkan-drivers libegl1 lightdm lightdm-gtk-greeter
 # desktop
 xfce4-session xfwm4 xfce4-panel xfdesktop4 xfce4-settings xfconf xfce4-docklike-plugin xfce4-pulseaudio-plugin xfce4-power-manager xfce4-notifyd pavucontrol
-xfce4-terminal gnome-text-editor resources xfce4-screenshooter loupe gnome-calculator gnome-disk-utility baobab blueman lxpolkit
+xfce4-terminal gnome-text-editor resources xfce4-screenshooter loupe gnome-calculator gnome-disk-utility baobab blueman filezilla lxpolkit
 libreoffice-writer libreoffice-calc libreoffice-impress libreoffice-gtk3 fonts-crosextra-carlito fonts-crosextra-caladea fonts-liberation
 file-roller gnome-snapshot gstreamer1.0-pipewire gstreamer1.0-plugins-good simple-scan sane-airscan gnome-clocks timeshift ufw gufw
 remmina remmina-plugin-rdp remmina-plugin-secret pciutils ubuntu-drivers-common dconf-cli

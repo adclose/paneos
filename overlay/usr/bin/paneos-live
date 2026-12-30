@@ -8,11 +8,11 @@ import gi
 for n, v in (("Gtk", "3.0"), ("Gdk", "3.0"), ("GdkX11", "3.0"), ("Wnck", "3.0")): gi.require_version(n, v)
 from gi.repository import Gdk, GdkPixbuf, GdkX11, Gio, GLib, Gtk, Wnck
 
-SCENES = "/usr/share/backgrounds/paneos/live"
+SCENES = "/usr/share/backgrounds/paneos/live"; STILL = "/usr/share/backgrounds/paneos/nerdy/black-hole.jpg"
 CONF = os.path.join(GLib.get_user_config_dir(), "paneos", "live.json")
 
 def settings():
-    s = {"scene": "peaks", "battery": False}
+    s = {"scene": "", "battery": False}
     try: s.update(json.load(open(CONF)))
     except (OSError, ValueError): pass
     return s
@@ -113,10 +113,18 @@ class Live(Gtk.Application):
         s = settings(); path = video(s["scene"])
         for w in self.screens: w.close_down()
         self.screens = []
-        if not path: return
+        if not path: self.first(); return
         d = Gdk.Display.get_default()
         self.screens = [Screen(d.get_monitor(i).get_geometry(), path, poster(s["scene"]), f"{self.tmp}/{i}") for i in range(d.get_n_monitors())]
         self.backdrop(["image-style", "int", "0"], ["color-style", "int", "0"], ["rgba1", None, None])
+
+    def first(self):
+        """Screens that have no picture yet get PaneOS's"""
+        scr = Gdk.Screen.get_default()
+        for name in {scr.get_monitor_plug_name(i) or str(i) for i in range(scr.get_n_monitors())}:
+            q = ["xfconf-query", "-c", "xfce4-desktop", "-p", f"/backdrop/screen0/monitor{name}/workspace0/"]
+            if subprocess.run(q[:-1] + [q[-1] + "last-image"], capture_output=True).returncode:
+                for p, t, v in (("image-style", "int", "5"), ("last-image", "string", STILL)): subprocess.run(q[:-1] + [q[-1] + p, "-n", "-t", t, "-s", v], capture_output=True)
 
     def backdrop(self, *props):
         """Makes the desktop's own background see-through (or, with a picture, solid again) on every monitor"""

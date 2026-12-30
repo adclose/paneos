@@ -57,7 +57,7 @@ Say what you wish the computer could do. The Assistant suggests, in this order: 
 | Backup (Time Machine) | Start > Backup; choose a drive and schedule first |
 | Nearby sharing (AirDrop) | Ferry in RustyFiles: experimental, off by default, only between computers running RustyFiles |
 | Night light, do not disturb | Win+Space, then "night" or "disturb" |
-| Dark mode | Assistant > Settings, or ask for it |
+| Dark mode | On from the start. For light: Assistant > Settings, or ask for it |
 
 ![Window overview](overview.png)
 ![Search box](search.png)
@@ -65,13 +65,17 @@ Say what you wish the computer could do. The Assistant suggests, in this order: 
 ## Wallpapers
 Pick one in Start > Wallpaper, or use your own video or picture.
 
-**Moving:** five original scenes that drift slowly and loop without a seam: Above the clouds, Golden dunes, Ocean sunset, Aurora lake and Silk. They pause when a window covers the screen, and on battery unless you say otherwise.
+**Nerdy:** 36 pictures of space, starships, math, physics, chemistry, biology, geology, geophysics, code and anime, with old patents, maps and NASA photos. The default is a black hole, traced ray by ray.
+
+![Nerdy wallpapers](nerdy.jpg)
+
+**Moving:** eight original scenes that drift slowly and loop without a seam: Above the clouds, Golden dunes, Ocean sunset, Aurora lake, Silk, Black hole, Solar system and Code rain. They pause when a window covers the screen, and on battery unless you say otherwise.
 
 ![Moving wallpapers](wallpapers.jpg)
 
-They are computed, not filmed: `wallpapers/scenes.c` draws them and `wallpapers/render.sh` makes the videos (`SIZE=3840x2160 ./render.sh` for 4K). The "Render wallpapers" workflow does it on GitHub.
+They are computed, not filmed: `wallpapers/nerdy.py` draws the Nerdy pictures and `wallpapers/moving.py` their moving versions; `wallpapers/scenes.c` draws the landscapes and `wallpapers/render.sh` makes the videos (`SIZE=3840x2160 ./render.sh` for 4K). The "Render wallpapers" workflow does it on GitHub.
 
-**Photos:** 41 landscapes and 30 cities from every continent, by Wikimedia Commons photographers under free licenses. The picker shows who took each one. To add or change photos, edit `photos/photos.tsv`; `photos/fetch.py` downloads and crops them during the build.
+**Photos:** 41 landscapes and 30 cities from every continent, by Wikimedia Commons photographers under free licenses. The picker shows who took each one. To add or change photos, edit `photos/photos.tsv`; `photos/fetch.py` downloads and crops them during the build. The patents, maps and NASA photos are in `photos/classics.tsv`.
 
 ## Coding tools
 - **`opencode`** is ready to use.
@@ -82,7 +86,7 @@ They are computed, not filmed: `wallpapers/scenes.c` draws them and `wallpapers/
 - Secure Boot must be off.
 - PaneOS itself doesn't update in place yet: the Updates page tells you when a new version is out.
 - The free AI models are run by others and can be slow, limited or withdrawn.
-- Without a graphics card, as in most virtual machines, the moving wallpaper uses some processor time. Choose a still picture if it feels slow.
+- Without a graphics card, as in most virtual machines, a moving wallpaper uses some processor time. The default is a still picture.
 - NVIDIA firmware is left out to save space, so newer cards may get basic graphics only.
 - RustyFiles for Linux is a beta. On some Intel graphics its text can show as white squares ([upstream issue](https://github.com/gelenmedya/rustyfiles/issues/4156)).
 - RustyFiles windows don't go narrower than 720 pixels, so they won't snap to half of a small screen.

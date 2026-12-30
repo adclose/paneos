@@ -33,7 +33,7 @@ jobs:
       - name: Tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends mmdebstrap xorriso squashfs-tools mtools dosfstools grub-common gcc curl python3-pil ${{ matrix.tools }}
+          sudo apt-get install -y --no-install-recommends mmdebstrap xorriso squashfs-tools mtools dosfstools grub-common gcc curl python3-pil python3-numpy ${{ matrix.tools }}
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: rf
         if: matrix.arch == 'arm64'
@@ -74,7 +74,7 @@ jobs:
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: photos/out
-          key: photos-${{ hashFiles('photos/photos.tsv', 'photos/fetch.py') }}
+          key: photos-${{ hashFiles('photos/*.tsv', 'photos/fetch.py') }}
       - name: ISO
         run: sudo COMP="$COMP" ./image.sh
         env: {COMP: "${{ inputs.version != '' && 'xz' || 'zstd -Xcompression-level 3' }}"}   # only a release is packed as small as possible, which takes minutes
@@ -83,7 +83,18 @@ jobs:
         continue-on-error: true
         with:
           path: photos/out
-          key: photos-${{ hashFiles('photos/photos.tsv', 'photos/fetch.py') }}
+          key: photos-${{ hashFiles('photos/*.tsv', 'photos/fetch.py') }}
+      - name: Show the old plates
+        if: matrix.arch == 'amd64' && inputs.version == ''
+        run: |
+          python3 - <<'P'
+          import glob
+          from PIL import Image
+          L = [f for k in ("patent", "map", "plate", "nasa", "webb") for f in sorted(glob.glob(f"photos/out/{k}-*.jpg"))]; s = Image.new("RGB", (1290, 363 * ((len(L) + 1) // 2)))
+          for i, f in enumerate(L): s.paste(Image.open(f).resize((640, 360), Image.LANCZOS), (i % 2 * 645, i // 2 * 363))
+          s.save("/tmp/plates.jpg", quality=60)
+          P
+          echo "::group::plates"; base64 -w 200 /tmp/plates.jpg; echo "::endgroup::"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: paneos-${{ matrix.arch }}

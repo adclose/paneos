@@ -1,4 +1,4 @@
-theme = "light"
+theme = "dark"
 windows_file_explorer_theme = true
 icon_theme = "freedesktop"
 sidebar_windows_icons = true
@@ -8,6 +8,6 @@ show_dot_files = false
 preview_open = false
 whats_new_seen = "1.3.4"
 font = "Selawik"
-icon_theme_pack = "Fluent-light"
+icon_theme_pack = "Fluent-dark"
 sidebar_hidden = ["tags"]
 home_hidden = ["tags"]

@@ -34,7 +34,7 @@ for t in Fluent Fluent-light Fluent-dark hicolor; do chroot "$R" gtk-update-icon
 # photo wallpapers from Wikimedia Commons (NO_PHOTOS=1 leaves them out)
 if [ -z "$NO_PHOTOS" ]; then
   /usr/bin/python3 photos/fetch.py; B=$R/usr/share/backgrounds/paneos/photos; mkdir -p "$B" "$R/usr/share/paneos/photos/thumbs"
-  while IFS=$'\t' read -r id n _; do case $id in \#*|'') ;; *) install -m644 "photos/out/$n.jpg" "$B/"; install -m644 "photos/out/thumbs/$n.jpg" "$R/usr/share/paneos/photos/thumbs/";; esac; done < photos/photos.tsv
+  while IFS=$'\t' read -r id n _; do case $id in \#*|'') ;; *) install -m644 "photos/out/$n.jpg" "$B/"; install -m644 "photos/out/thumbs/$n.jpg" "$R/usr/share/paneos/photos/thumbs/";; esac; done < <(cat photos/photos.tsv photos/classics.tsv)
   install -m644 photos/out/credits.json "$R/usr/share/paneos/photos/"; install -m644 photos/out/CREDITS.md "$R/usr/share/doc/paneos/PHOTOS.md"
 fi
 # lets the moving wallpaper show through the desktop

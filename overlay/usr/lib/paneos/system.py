@@ -216,14 +216,17 @@ def volume():
     return round(float(m[1]) * 100), bool(m[2])
 
 def live_settings():
-    s = {"scene": "peaks", "battery": False}
+    s = {"scene": "", "battery": False}
     try: s.update(json.load(open(os.path.expanduser("~/.config/paneos/live.json"))))
     except (OSError, ValueError): pass
     return s
 
+MOVING = ("peaks", "dunes", "ocean", "aurora", "silk", "black-hole-moving", "orrery", "code-rain")
 def wallpapers():
-    d = {n: n for n in ("peaks", "dunes", "ocean", "aurora", "silk") if os.path.exists(f"/usr/share/backgrounds/paneos/live/{n}.mp4")}
+    d = {n: n for n in MOVING if os.path.exists(f"/usr/share/backgrounds/paneos/live/{n}.mp4")}
     try: d |= {x["name"]: f"/usr/share/backgrounds/paneos/photos/{x['name']}.jpg" for x in json.load(open("/usr/share/paneos/photos/credits.json", encoding="utf-8"))}
+    except (OSError, ValueError): pass
+    try: d |= {x["name"]: f"/usr/share/backgrounds/paneos/nerdy/{x['name']}.jpg" for x in json.load(open("/usr/share/paneos/nerdy/list.json", encoding="utf-8"))}
     except (OSError, ValueError): pass
     return d
 
@@ -258,7 +261,7 @@ class S:
 
 SETTINGS = {
     "dark_mode": S("Dark mode", "Look", "bool", get_dark, set_dark, "Dark windows, taskbar and menus"),
-    "wallpaper": S("Wallpaper", "Look", "choice", get_wallpaper, set_wallpaper, "peaks, dunes, ocean, aurora and silk move; the others are photos named after a place", choices=lambda: list(wallpapers())),
+    "wallpaper": S("Wallpaper", "Look", "choice", get_wallpaper, set_wallpaper, "peaks, dunes, ocean, aurora, silk, black-hole-moving, orrery and code-rain move; the others are photos named after a place, and science, space, code, anime, patent and old map pictures", choices=lambda: list(wallpapers())),
     "text_size": S("Text size", "Look", "number", lambda: round(dpi() / .96), lambda v: xf("xsettings", "/Xft/DPI", round(v * .96), "int"), "Size of text everywhere", 80, 200, 10, "%"),
     "hide_taskbar": S("Hide the taskbar when a window needs the space", "Look", "bool", lambda: (xf("xfce4-panel", "/panels/panel-1/autohide-behavior") or "0") != "0", lambda v: xf("xfce4-panel", "/panels/panel-1/autohide-behavior", 1 if v else 0, "uint")),
     "night_light": S("Night light", "Screen and sound", "bool", lambda: os.path.exists(night_file()), lambda v: flip("night", v, os.path.exists(night_file())), "Warmer colors for the evening"),

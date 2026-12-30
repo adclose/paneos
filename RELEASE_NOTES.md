@@ -1,10 +1,12 @@
+**Dark by default, with nerdy wallpapers.** 36 new pictures: spaceships, patents, old maps, math, physics, chemistry, biology, geology, astronomy, code and anime. Three new ones move, including code rain. You can go back to light in Assistant > Settings.
+
 **New Task Manager.** Live graphs for processor, memory, drives, network and graphics, and what each app uses. It is [Resources](https://github.com/nokyan/resources), with PaneOS's look.
 
 **Better basics.** New Photos, Calculator and Notepad, plus Disks, Disk Usage and Bluetooth. VS Code is in the Start menu: it comes from Microsoft the first time you open it.
 
 **Graphics Drivers.** Finds your video card and installs the right, current driver for it: NVIDIA's from Ubuntu's tested set, and the video and computing parts for AMD and Intel.
 
-**Ready for work.** LibreOffice opens Word, Excel and PowerPoint files. Also new: Camera, Scanner, Clock, Zip Files, Remote Desktop, System Restore and a firewall, which is on.
+**Ready for work.** LibreOffice opens Word, Excel and PowerPoint files. Also new: Camera, Scanner, Clock, Zip Files, Remote Desktop, System Restore, FileZilla and a firewall, which is on.
 
 **Starter Apps.** Pick from Discord, Steam, Spotify, Zoom, GIMP and more at your first sign-in and get them in one go. DaVinci Resolve has a guided installation.
 
@@ -14,7 +16,7 @@
 
 **The Assistant.** Ask in plain words for apps, settings, updates or help with a problem, and approve each change before it happens. It runs on opencode with a free AI model, or your own. Also new: an app store (Flathub and Ubuntu), daily security updates, dark mode and printing.
 
-A minimal Ubuntu 26.04 LTS system styled like Windows 11, with Mac-inspired search, window overview, hot corners, slow moving wallpapers and 71 photo wallpapers from around the world. Includes RustyFiles 1.3.4 as the file explorer, the Brave browser and opencode; `claude` installs Claude Code on first use.
+A minimal Ubuntu 26.04 LTS system styled like Windows 11, with Mac-inspired search, window overview, hot corners, slow moving wallpapers and over 100 still wallpapers. Includes RustyFiles 1.3.4 as the file explorer, the Brave browser and opencode; `claude` installs Claude Code on first use.
 
 **Download `paneos.iso`** for Intel and AMD PCs, or **`paneos-arm64.iso`** for ARM, such as a virtual machine on an Apple silicon Mac. Then see the [README](https://github.com/adclose/paneos#try-it) for running it in a virtual machine or from USB.
 

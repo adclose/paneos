@@ -1,18 +1,22 @@
 #!/usr/bin/python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""PaneOS wallpaper picker: moving scenes, photos from around the world, your own video or picture"""
+"""PaneOS wallpaper picker: moving scenes, photos from around the world, science, code, space and anime, your own video or picture"""
 import html, importlib.machinery, importlib.util, json, subprocess, warnings
 warnings.simplefilter("ignore", DeprecationWarning)
 import gi
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, Pango
 loader = importlib.machinery.SourceFileLoader("live", "/usr/bin/paneos-live"); live = importlib.util.module_from_spec(importlib.util.spec_from_loader("live", loader)); loader.exec_module(live)
-NAMES = [("peaks", "Above the clouds"), ("dunes", "Golden dunes"), ("ocean", "Ocean sunset"), ("aurora", "Aurora lake"), ("silk", "Silk")]
-PHOTOS = "/usr/share/backgrounds/paneos/photos"; DATA = "/usr/share/paneos/photos"
-CSS = b".card { padding: 5px; border-radius: 10px; border: 3px solid transparent; background: none; box-shadow: none; } .card:hover { background: rgba(0,0,0,.05); } .card.on { border-color: #0067c0; } .title { font-size: 20px; font-weight: bold; } .region { font-weight: bold; }"
+NAMES = [("peaks", "Above the clouds"), ("dunes", "Golden dunes"), ("ocean", "Ocean sunset"), ("aurora", "Aurora lake"), ("silk", "Silk"), ("black-hole-moving", "Black hole"), ("orrery", "Solar system"), ("code-rain", "Code rain")]
+PHOTOS = "/usr/share/backgrounds/paneos/photos"; DATA = "/usr/share/paneos/photos"; NERDY = "/usr/share/backgrounds/paneos/nerdy"; LIST = "/usr/share/paneos/nerdy"
+CSS = b".card { padding: 5px; border-radius: 10px; border: 3px solid transparent; background: none; box-shadow: none; } .card:hover { background: alpha(@theme_fg_color, .08); } .card.on { border-color: #0067c0; } .title { font-size: 20px; font-weight: bold; } .region { font-weight: bold; }"
 
 def photos():
     try: return json.load(open(f"{DATA}/credits.json", encoding="utf-8"))
+    except (OSError, ValueError): return []
+
+def nerdy():
+    try: return json.load(open(f"{LIST}/list.json", encoding="utf-8"))
     except (OSError, ValueError): return []
 
 def monitors(): s = Gdk.Screen.get_default(); return [s.get_monitor_plug_name(i) or str(i) for i in range(s.get_n_monitors())]
@@ -32,13 +36,18 @@ class Picker(Gtk.Window):
             for f, x in self.photos.items():
                 if x["kind"] == kind: groups.setdefault(x["region"], []).append((f, x["place"], f"{DATA}/thumbs/{x['name']}.jpg"))
             if groups: self.page(kind, title, groups.items())
+        groups = {}; self.drawn = {f"{NERDY}/{x['name']}.jpg": x["title"] for x in nerdy()}
+        for x in nerdy(): groups.setdefault(x["group"], []).append((f"{NERDY}/{x['name']}.jpg", x["title"], f"{LIST}/thumbs/{x['name']}.jpg"))
+        for f, x in self.photos.items():
+            if x["kind"] == "nerdy": groups.setdefault(x["region"], []).append((f, x["place"], f"{DATA}/thumbs/{x['name']}.jpg"))
+        if groups: self.page("nerdy", "Nerdy", groups.items())
         r = Gtk.Box(spacing=8); b.pack_start(r, False, False, 0)
         for text, fn in (("Use my own video…", self.own), ("Use my own picture…", self.picture)):
             x = Gtk.Button(label=text); x.connect("clicked", fn); r.pack_start(x, False, False, 0)
         k = Gtk.CheckButton(label="Keep moving on battery", active=live.settings()["battery"]); k.connect("toggled", lambda w: live.save(battery=w.get_active())); r.pack_end(k, False, False, 0)
         self.note = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.MIDDLE); b.pack_start(self.note, False, False, 0)
         self.connect("destroy", Gtk.main_quit); self.show_all(); now = self.mark()
-        if now in self.photos: self.stack.set_visible_child_name(self.photos[now]["kind"])
+        if now in self.photos or now in self.drawn: self.stack.set_visible_child_name(self.photos[now]["kind"] if now in self.photos else "nerdy")
 
     def page(self, name, title, groups):
         v = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6); s = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER); s.add(v); self.stack.add_titled(s, name, title)
@@ -48,7 +57,7 @@ class Picker(Gtk.Window):
             for key, label, pic in items:
                 c = Gtk.Button(); c.get_style_context().add_class("card"); q = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
                 q.pack_start(Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(pic, 236, 133, True)), False, False, 0); q.pack_start(Gtk.Label(label=label, ellipsize=Pango.EllipsizeMode.END), False, False, 0); c.add(q)
-                if key in self.photos: x = self.photos[key]; c.set_tooltip_text(f"Photo: {x['author']}, {x['license']}")
+                if key in self.photos: x = self.photos[key]; c.set_tooltip_text(f"{'Photo: ' if x['kind'] != 'nerdy' else ''}{x['author']}, {x['license']}")
                 c.connect("clicked", lambda _, k=key: self.photo(k) if k.startswith("/") else self.choose(k)); g.add(c); self.cards[key] = c
 
     def mark(self):
@@ -57,7 +66,8 @@ class Picker(Gtk.Window):
         for k, c in self.cards.items(): (c.get_style_context().add_class if k == now else c.get_style_context().remove_class)("on")
         if now in self.photos:
             x = {k: html.escape(v) for k, v in self.photos[now].items()}
-            self.note.set_markup(f"{x['place']}. <a href=\"{x['source']}\">Photo</a> by {x['author']}, <a href=\"{x['license_url']}\">{x['license']}</a>, cropped.")
+            self.note.set_markup(f"{x['place']}. <a href=\"{x['source']}\">{'Original' if x['kind'] == 'nerdy' else 'Photo'}</a> by {x['author']}, <a href=\"{x['license_url']}\">{x['license']}</a>, cropped.")
+        elif now in self.drawn: self.note.set_text(f"{self.drawn[now]}. Drawn for PaneOS.")
         else: self.note.set_text(f"Playing {now}" if moving and now.startswith("/") else "Pauses by itself when a window covers the screen." if moving else f"Showing {now}" if now else "")
         return now
 
