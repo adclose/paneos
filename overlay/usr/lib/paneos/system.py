@@ -111,7 +111,7 @@ def list_apps():
                     if l.startswith("[") and l.strip() != "[Desktop Entry]": break
                     k, _, v = l.rstrip("\n").partition("="); e.setdefault(k, v)
             except OSError: continue
-            if e.get("Type") == "Application" and e.get("NoDisplay") != "true" and e.get("Hidden") != "true" and "XFCE" in (e.get("OnlyShowIn") or "XFCE").split(";") and "XFCE" not in e.get("NotShowIn", "").split(";"): out.append({"id": b, "name": e.get("Name", b), "icon": e.get("Icon", ""), "removable": b in ids or b in added} | ({"source": "Ubuntu"} if b in added else {}))
+            if e.get("Type") == "Application" and e.get("NoDisplay") != "true" and e.get("Hidden") != "true" and "XFCE" in (e.get("OnlyShowIn") or "XFCE").split(";") and "XFCE" not in e.get("NotShowIn", "").split(";"): out.append({"id": b, "name": e.get("Name", b), "icon": e.get("Icon", ""), "removable": b in ids or b in added} | ({"source": "Ubuntu"} if b in added and b != "code" else {}))
     return {"apps": sorted(out, key=lambda a: a["name"].lower())}
 
 def app_info(id):

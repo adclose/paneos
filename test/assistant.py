@@ -65,8 +65,8 @@ elif what == "vscode":
     # VS Code isn't in the ISO: its Start menu entry gets it from Microsoft, and is still there after it's removed
     admin = lambda *x: subprocess.run(["sudo", "-n", "/usr/lib/paneos/admin", *x], capture_output=True, text=True); it = lambda: next(x for x in system.list_apps()["apps"] if x["id"] == "code"); assert not it()["removable"] and not os.path.exists("/usr/bin/code")
     r = admin("vscode"); assert r.returncode == 0, r.stdout[-1500:] + r.stderr[-1500:]; r = subprocess.run(["sudo", "-n", "apt-get", "update"], capture_output=True, text=True); assert r.returncode == 0 and "configured multiple times" not in r.stderr, r.stderr
-    print("VS Code", subprocess.run(["code", "--version"], capture_output=True, text=True).stdout.split()[:1], subprocess.run("cat /etc/apt/sources.list.d/vscode*; apt-cache policy code | tail -4; apt-get indextargets --format '$(ORIGIN) $(SITE)' | grep -i microsoft | sort -u", shell=True, capture_output=True, text=True).stdout)
-    assert it()["removable"] and it()["name"] == "VS Code"; r = admin("remove", "code"); assert r.returncode == 0, r; assert not it()["removable"]
+    print("VS Code", subprocess.run(["code", "--version"], capture_output=True, text=True).stdout.split()[:1], [l for l in subprocess.run(["dpkg", "-L", "code"], capture_output=True, text=True).stdout.split() if l.endswith(".desktop")])
+    L = system.list_apps()["apps"]; assert it()["removable"] and [x["name"] for x in L if "code" in x["id"].lower() or "Visual Studio" in x["name"]] == ["VS Code"], L; r = admin("remove", "code"); assert r.returncode == 0, r; assert not it()["removable"]
 elif what == "live":
     c = Chat("reject"); L = c.s.models(); print("free models:", [x[1] for x in L if x[3]]); m = c.s.pick(); print("chosen:", m); assert m and m[3]
     for q, want in (("Turn on dark mode", "paneos_change_setting"), ("Find me a good free photo editor", "paneos_search_apps"), ("Please install GIMP", "paneos_install_app"), ("I wish I had something that reminds me to drink water every hour", "paneos_suggest_ways")):

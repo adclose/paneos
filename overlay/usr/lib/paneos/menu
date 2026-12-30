@@ -44,6 +44,8 @@ def main():
             if not re.fullmatch(r"/usr/share/applications/[^/]+\.desktop", f): continue
             e = entry(f); d = os.path.basename(f)
             if e.get("Type") != "Application" or e.get("NoDisplay") == "true" or e.get("Hidden") == "true" or not e.get("Exec"): continue
+            if p == "code" and d != "code.desktop":   # VS Code already has an entry, the one that installs it; its own, whose name has changed before, would be a second one
+                write(d, [x for l in open(f, encoding="utf-8", errors="replace").read().split("\n") for x in ([l, "NoDisplay=true", MARK] if l.strip() == "[Desktop Entry]" else [l])], kept); menu["code"] = {"package": p}; shown = True; continue
             only = [x for x in e.get("OnlyShowIn", "").split(";") if x]; hidden = only and "XFCE" not in only or "XFCE" in e.get("NotShowIn", "").split(";")
             if hidden and p not in manual: continue
             icon = has_icon(e.get("Icon", "")); shown = True; menu[d[:-8]] = {"package": p}

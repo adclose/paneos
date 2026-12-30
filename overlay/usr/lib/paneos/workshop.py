@@ -180,7 +180,7 @@ def trial(d, seconds=5):
         os.close(r); x.kill(); x.wait(); os.environ.pop("DISPLAY", None); os.environ.update({k: v for k, v in old.items() if v is not None})
 
 # ---- the community shelf: folders under apps/ in PaneOS's repository, each merged by a maintainer
-def ask(url, token=None, data=None, method=None, raw=False):
+def ask(url, token=None, data=None, method=None, raw=False, again=False):
     h = {"User-Agent": "PaneOS", "Accept": "application/vnd.github+json"} | ({"Authorization": "Bearer " + token} if token else {})
     try:
         with urllib.request.urlopen(urllib.request.Request(url, data=None if data is None else json.dumps(data).encode(), headers=h, method=method), timeout=40) as r: b = r.read(8 << 20); return b if raw else json.loads(b) if b else None
@@ -189,7 +189,9 @@ def ask(url, token=None, data=None, method=None, raw=False):
         try: j = json.loads(t); t = "; ".join([j.get("message", "")] + [x.get("message", "") for x in j.get("errors", []) if isinstance(x, dict)])
         except (ValueError, AttributeError): pass
         x = Problem(f"GitHub answered: {t[:300] or e.code}"); x.code = e.code; raise x from None
-    except (OSError, ValueError): x = Problem("GitHub can't be reached. Check the internet connection."); x.code = 0; raise x from None
+    except (OSError, ValueError):
+        if data is None and method is None and not again: time.sleep(2); return ask(url, token, raw=raw, again=True)   # a dropped connection
+        x = Problem("GitHub can't be reached. Check the internet connection."); x.code = 0; raise x from None
 
 def listed():
     """The list of the shelf's files as git gives it. GitHub answers only 60 questions an hour for everyone behind one internet connection, but git isn't counted."""
