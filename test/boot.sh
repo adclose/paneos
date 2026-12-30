@@ -33,6 +33,7 @@ close(){ m "sendkey alt-f4"; sleep $D; }
 window 'Desktop' $((W * 3)); shot 1; show 1; busy 1 || { echo "the desktop didn't appear"; exit 1; }
 launch "b r a v e"; window Brave $W; sleep $D; shot 2; show 2; busy 2 || { echo "picture 2 looks blank"; exit 1; }
 close; launch "w a l l p a p e r"; window '\*Wallpaper' $W; shot 3; show 3
+close; launch "t a s k spc m a n"; window '\*Resources' $W; shot 9; show 9   # Task Manager
 close; m "sendkey meta_l-c"; window '\*Assistant' $W; shot 4; show 4
 m "sendkey ret"; sleep $D; for k in t u r n spc o n spc d a r k spc m o d e; do m "sendkey $k"; done; sleep 2; m "sendkey ret"; sleep $((W / 12 + 25)); shot 5; show 5   # the AI's answer
 # with KVM, also install an app from the store and open it: this needs the sandbox to work on the booted system

@@ -310,7 +310,7 @@ def change_setting(name, value):
     s.put(v); return {"done": f"{s.label}: {worded(name, v)}", "setting": name, "before": old, "now": v}
 
 PAGES = {"all settings": "xfce4-settings-manager", "display": "xfce4-display-settings", "sound": "pavucontrol", "network": "nm-connection-editor", "mouse and touchpad": "xfce4-mouse-settings", "keyboard": "xfce4-keyboard-settings", "power": "xfce4-power-manager-settings",
-         "default apps": "xfce4-mime-settings", "wallpaper": "paneos-wallpaper", "backup": "deja-dup", "printers": "system-config-printer", "startup and session": "xfce4-session-settings", "task manager": "xfce4-taskmanager", "files": "rustyfiles"}
+         "default apps": "xfce4-mime-settings", "wallpaper": "paneos-wallpaper", "backup": "deja-dup", "printers": "system-config-printer", "startup and session": "xfce4-session-settings", "task manager": "resources", "files": "rustyfiles"}
 def open_settings(page):
     c = PAGES.get(str(page).strip().lower())
     if not c: raise Problem("Choose one of: " + ", ".join(PAGES))

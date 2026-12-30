@@ -1,6 +1,8 @@
-**New: Ubuntu's apps in the store.** Thousands of open source apps from Ubuntu's archives, next to Flathub's. Whatever you add with `apt`, from the store or a terminal, shows up in the Start menu with an icon.
+**New Task Manager.** Live graphs for processor, memory, drives, network and graphics, and what each app uses. It is [Resources](https://github.com/nokyan/resources), with PaneOS's look.
 
-**New: Create.** Wish for something, and the Assistant finds an app that does it, builds you one, or helps you change PaneOS and send the change as a pull request. Everything it builds runs in a sandbox. **sources.txt** lists where the source of every package is.
+**Ubuntu's apps in the store.** Thousands of open source apps from Ubuntu's archives, next to Flathub's. Whatever you add with `apt`, from the store or a terminal, shows up in the Start menu with an icon.
+
+**Create.** Wish for something, and the Assistant finds an app that does it, builds you one, or helps you change PaneOS and send the change as a pull request. Everything it builds runs in a sandbox. **sources.txt** lists where the source of every package is.
 
 **The Assistant.** Ask in plain words for apps, settings, updates or help with a problem, and approve each change before it happens. It runs on opencode with a free AI model, or your own. Also new: an app store (Flathub and Ubuntu), daily security updates, dark mode and printing.
 

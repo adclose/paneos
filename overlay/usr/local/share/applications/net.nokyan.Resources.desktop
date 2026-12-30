@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Task Manager
+Comment=See what is running and how busy the computer is
+Exec=resources
+Icon=paneos-monitor
+Categories=System;
+Keywords=resources;system monitor;performance;processes;cpu;ram;memory;gpu;disk;network;end task;
+StartupNotify=true

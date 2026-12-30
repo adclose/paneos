@@ -1,0 +1,6 @@
+/* newer (GTK 4) apps: the same corners, blue and window buttons as the rest of the desktop */
+:root { --window-radius: 0px; --accent-bg-color: #0067c0; --accent-color: light-dark(#0067c0, #4cc2ff); }
+windowcontrols > button { border-radius: 0; margin: 0; padding: 0 12px; }
+windowcontrols > button > image { background: none; box-shadow: none; }
+windowcontrols > button:hover { background-color: alpha(currentColor, 0.08); }
+windowcontrols > button.close:hover { background-color: #c42b1c; color: #fff; }

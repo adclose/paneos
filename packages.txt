@@ -9,7 +9,7 @@ network-manager wpasupplicant network-manager-applet pipewire-pulse wireplumber 
 xserver-xorg-core xserver-xorg-input-libinput x11-xserver-utils xinit xinput libgl1-mesa-dri mesa-vulkan-drivers libegl1 lightdm lightdm-gtk-greeter
 # desktop
 xfce4-session xfwm4 xfce4-panel xfdesktop4 xfce4-settings xfconf xfce4-docklike-plugin xfce4-pulseaudio-plugin xfce4-power-manager xfce4-notifyd pavucontrol
-xfce4-terminal mousepad xfce4-taskmanager xfce4-screenshooter ristretto galculator lxpolkit
+xfce4-terminal mousepad resources xfce4-screenshooter ristretto galculator lxpolkit
 python3-gi gir1.2-gtk-3.0 gir1.2-wnck-3.0 librsvg2-common xdg-utils xdg-user-dirs gvfs-backends gvfs-fuse udisks2 upower
 fontconfig fonts-dejavu-core fonts-cascadia-code
 # installing to disk

@@ -8,7 +8,7 @@ import gi
 for n, v in (("Gtk", "3.0"), ("Gdk", "3.0")): gi.require_version(n, v)
 from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango
 import opencode, system, workshop
-V, H = Gtk.Orientation.VERTICAL, Gtk.Orientation.HORIZONTAL; CACHE = os.path.expanduser("~/.cache/paneos/icons"); VERSION = "1.6"
+V, H = Gtk.Orientation.VERTICAL, Gtk.Orientation.HORIZONTAL; CACHE = os.path.expanduser("~/.cache/paneos/icons"); VERSION = "1.7"
 CSS = b"""
 .pa-side { background: alpha(@theme_fg_color, .04); padding: 12px 8px; }
 .pa-side button { background: none; border: none; box-shadow: none; border-radius: 7px; padding: 9px 12px; }
@@ -32,7 +32,7 @@ button.pa-send { border-radius: 18px; padding: 6px 10px; }
 .pa-ok { color: mix(@theme_fg_color, #16a34a, .75); } .pa-bad { color: mix(@theme_fg_color, #dc2626, .75); }
 """
 IDEAS = [("system-software-install", "Find an app", "Find me a good free photo editor"), ("weather-clear-night", "Change the look", "Turn on dark mode and pick a calm wallpaper"),
-         ("utilities-system-monitor", "Check the computer", "Why is my computer slow?"), ("applications-engineering", "Make something new", "I wish I had a timer that reminds me to stand up")]
+         ("paneos-monitor", "Check the computer", "Why is my computer slow?"), ("applications-engineering", "Make something new", "I wish I had a timer that reminds me to stand up")]
 LOOKS = {"suggest_ways": "Weighed up the ways to do it", "search_apps": "Searched the app store", "app_info": "Looked up an app", "list_apps": "Looked at your apps", "check_updates": "Checked for updates", "get_settings": "Looked at your settings", "list_wifi": "Looked for Wi-Fi networks", "system_status": "Checked the computer", "open_app": "Opened an app", "open_settings": "Opened settings", "recent_problems": "Read the error log"}
 KEYS = {"install_app": lambda a: "app-" + a.get("id", ""), "remove_app": lambda a: "app-" + a.get("id", ""), "install_package": lambda a: "package-" + a.get("name", ""), "install_updates": lambda a: "updates"}
 PROVIDERS = [("anthropic", "Claude (Anthropic)"), ("openai", "OpenAI"), ("google", "Google Gemini"), ("openrouter", "OpenRouter"), ("opencode", "OpenCode Console")]

@@ -21,6 +21,9 @@ mkdir -p "$R/usr/share/doc/paneos"; cp -r LICENSE THIRD-PARTY.md licenses "$R/us
 # rustyfiles package
 cp "$DEB" "$R/tmp/rf.deb"; chroot "$R" dpkg -i /tmp/rf.deb; rm "$R/tmp/rf.deb"
 # the blue RustyFiles icon in the icon themes comes before the package's own
+# Task Manager is GNOME's Resources with PaneOS's own icon, also where the icon theme has another one
+for f in "$R"/usr/share/icons/.Fluent*/scalable/apps/net.nokyan.Resources.svg; do [ -e "$f" ] || [ -L "$f" ] || continue; rm -f "$f"; cp "$R/usr/share/icons/hicolor/scalable/apps/paneos-monitor.svg" "$f"; done
+chroot "$R" glib-compile-schemas /usr/share/glib-2.0/schemas
 for t in Fluent Fluent-light Fluent-dark hicolor; do chroot "$R" gtk-update-icon-cache -qf /usr/share/icons/$t; done
 # photo wallpapers from Wikimedia Commons (NO_PHOTOS=1 leaves them out)
 if [ -z "$NO_PHOTOS" ]; then
@@ -55,14 +58,14 @@ fi
 for f in xfce4-file-manager xfce4-mail-reader xfce4-web-browser xfce4-terminal-emulator python3.14 org.gnome.Zenity panel-desktop-handler panel-preferences xfce4-notifyd-config xfce4-accessibility-settings xfce4-color-settings xfce-wmtweaks-settings xfce-workspaces-settings xfce4-settings-editor xfce4-session-logout org.xfce.mousepad-settings xfce4-terminal-settings xfce4-clipman xfce4-clipman-settings org.xfce.xfdashboard-settings org.xfce.xfdashboard redshift redshift-gtk xfce-backdrop-settings xfce-session-settings xfce4-mime-settings xfce4-power-manager-settings xfce-ui-settings xfce-wm-settings; do
   D="$R/usr/share/applications/$f.desktop"; [ -f "$D" ] && { grep -q ^NoDisplay= "$D" && sed -i 's/^NoDisplay=.*/NoDisplay=true/' "$D" || sed -i '0,/^\[Desktop Entry\]/s//&\nNoDisplay=true/' "$D"; }; done
 nm(){ [ -f "$R/usr/share/applications/$1.desktop" ] && sed -i "/^Name\[/d;/^GenericName/d;0,/^Name=.*/s//Name=$2/" "$R/usr/share/applications/$1.desktop" || true; }
-nm xfce4-terminal Terminal; nm org.xfce.mousepad Notepad; nm galculator Calculator; nm xfce4-taskmanager "Task Manager"; nm org.xfce.ristretto Photos; nm xfce4-screenshooter "Snipping Tool"; nm xfce-settings-manager Settings; nm xfce-display-settings Display; nm org.pulseaudio.pavucontrol Sound; nm nm-connection-editor "Network Connections"
+nm xfce4-terminal Terminal; nm org.xfce.mousepad Notepad; nm galculator Calculator; nm net.nokyan.Resources "Task Manager"; nm org.xfce.ristretto Photos; nm xfce4-screenshooter "Snipping Tool"; nm xfce-settings-manager Settings; nm xfce-display-settings Display; nm org.pulseaudio.pavucontrol Sound; nm nm-connection-editor "Network Connections"
 nm org.gnome.DejaDup Backup; nm mpv "Media Player"; nm system-config-printer Printers; nm brave-browser Brave; nm xfce4-appfinder "Search Apps"; nm xfce4-run Run
 # identity
 cat > "$R/etc/os-release" <<X
 NAME="PaneOS"
-PRETTY_NAME="PaneOS 1.6 (based on Ubuntu 26.04 LTS)"
+PRETTY_NAME="PaneOS 1.7 (based on Ubuntu 26.04 LTS)"
 VERSION_ID="26.04"
-PANEOS_VERSION=1.6
+PANEOS_VERSION=1.7
 VERSION_CODENAME=resolute
 UBUNTU_CODENAME=resolute
 ID=paneos
