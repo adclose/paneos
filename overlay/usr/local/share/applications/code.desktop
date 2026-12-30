@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=VS Code
+Comment=Write and edit code
+Exec=paneos-code %F
+Icon=vscode
+Categories=Development;IDE;TextEditor;
+Keywords=vscode;visual studio code;code;editor;programming;develop;
+StartupNotify=true
+StartupWMClass=Code

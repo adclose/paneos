@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Checks the assistant inside the built system, as an ordinary user: assistant.py rules | store | ubuntu | live
+"""Checks the assistant inside the built system, as an ordinary user: assistant.py rules | store | ubuntu | vscode | live
 rules: nothing changes without permission, even when the person's own opencode settings allow everything (uses fake-ai.py)
 store: the real app store answers and its signing key works
 ubuntu: apps from Ubuntu get into the Start menu with an icon, however they were installed, and leave it again
@@ -61,6 +61,12 @@ elif what == "ubuntu":
     import gi; gi.require_version("Gtk", "3.0"); from gi.repository import Gtk; Gtk.init_check(); T = Gtk.IconTheme(); T.set_custom_theme("Fluent-light"); bad = [i for i, x in new.items() if not (os.path.isfile(x["icon"]) or T.has_icon(x["icon"]))]; assert not bad, bad
     for p in ("gnome-chess", "ffmpeg", "3dchess", "htop"): r = admin("remove", p); assert r.returncode == 0, r
     left = set(entries()) - before; assert not left, left; assert set(entries()) == before
+elif what == "vscode":
+    # VS Code isn't in the ISO: its Start menu entry gets it from Microsoft, and is still there after it's removed
+    admin = lambda *x: subprocess.run(["sudo", "-n", "/usr/lib/paneos/admin", *x], capture_output=True, text=True); it = lambda: next(x for x in system.list_apps()["apps"] if x["id"] == "code"); assert not it()["removable"] and not os.path.exists("/usr/bin/code")
+    r = admin("vscode"); assert r.returncode == 0, r.stdout[-1500:] + r.stderr[-1500:]; r = subprocess.run(["sudo", "-n", "apt-get", "update"], capture_output=True, text=True); assert r.returncode == 0 and "configured multiple times" not in r.stderr, r.stderr
+    print("VS Code", subprocess.run(["code", "--version"], capture_output=True, text=True).stdout.split()[:1], subprocess.run("cat /etc/apt/sources.list.d/vscode*; apt-cache policy code | tail -4; apt-get indextargets --format '$(ORIGIN) $(SITE)' | grep -i microsoft | sort -u", shell=True, capture_output=True, text=True).stdout)
+    assert it()["removable"] and it()["name"] == "VS Code"; r = admin("remove", "code"); assert r.returncode == 0, r; assert not it()["removable"]
 elif what == "live":
     c = Chat("reject"); L = c.s.models(); print("free models:", [x[1] for x in L if x[3]]); m = c.s.pick(); print("chosen:", m); assert m and m[3]
     for q, want in (("Turn on dark mode", "paneos_change_setting"), ("Find me a good free photo editor", "paneos_search_apps"), ("Please install GIMP", "paneos_install_app"), ("I wish I had something that reminds me to drink water every hour", "paneos_suggest_ways")):

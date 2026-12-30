@@ -15,6 +15,7 @@ class GitHub(http.server.BaseHTTPRequestHandler):
     def go(self):
         n = int(self.headers.get("Content-Length") or 0); d = json.loads(self.rfile.read(n)) if n else None; p = urllib.parse.unquote(self.path); m = self.command; SENT["calls"].append((m, p, d))
         if p.startswith("/raw/"): return self.out(APP[p.split("/focus-timer/")[1]])
+        if p.endswith("/git/trees/main:apps?recursive=1") and SENT.get("limit"): return self.out({"message": "API rate limit exceeded"}, 403)
         if p.endswith("/git/trees/main:apps?recursive=1"): return self.out({"tree": [{"path": "focus-timer", "type": "tree", "sha": "v" + sh(APP["app.json"])}] + [{"path": "focus-timer/" + n, "type": "blob", "mode": "100644", "sha": sh(b)} for n, b in APP.items()]})
         if p == "/user": return self.out({"login": "pat"})
         if p.endswith("/forks"): return self.out({"full_name": "pat/paneos"}, 202)
@@ -62,6 +63,8 @@ i = w.improve_app("focus-timer"); assert i["publish"] == "focus-timer" and w.man
 
 # a change to PaneOS
 os.makedirs(T + "/git/adclose"); subprocess.run(["git", "clone", "-q", "--bare", REPO, T + "/git/adclose/paneos.git"], check=True); subprocess.run(["git", "-C", T + "/git/adclose/paneos.git", "config", "uploadpack.allowFilter", "true"], check=True)
+# over GitHub's limit for people who aren't signed in, the same list comes from git
+was = w.shelf(True); SENT["limit"] = True; os.remove(w.CACHE + "/community.json"); now = w.shelf(True); assert now["focus-timer"]["files"] == was["focus-timer"]["files"] and now["focus-timer"]["name"] == was["focus-timer"]["name"], now; SENT["limit"] = False; w.shelf(True)
 o = w.new_change("bigger clock", "A bigger clock", "People who sit far away"); s = o["slug"]; d = w.folder(s); assert not os.path.exists(d + "/icons") and "Nothing has changed" in refused(w.ready, s)
 f = d + "/overlay/usr/bin/paneos-assistant"; b = open(f).read(); open(f, "w").write(b.replace("What would you like to do?", "What shall we do?")); assert list(w.changed(s)) == ["overlay/usr/bin/paneos-assistant"] and w.programs(s) == ["paneos-assistant"]; assert "+" in w.difference(s) and w.ready(s)["care"] == []
 r = inside(w.try_change(s, "paneos-assistant")[:-4], ["sh", "-c", f"grep -c 'What shall we do' /usr/bin/paneos-assistant; cat {w.HOME}/secret.txt; ls /usr/bin | wc -l"]); assert r.stdout.split()[0] == "1" and int(r.stdout.split()[1]) > 500, (r.stdout, r.stderr); assert "What shall" not in open("/usr/bin/paneos-assistant").read()

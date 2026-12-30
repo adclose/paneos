@@ -10,7 +10,7 @@ u 'opencode --version'; u 'brave-browser --version'
 u 'printf "y\n" | timeout 300 script -qec "claude --version" /dev/null' | tail -8; u '~/.local/bin/claude --version'
 # the assistant: its rules, then the real store and a real free AI model. The model is someone else's free service, so its bad days only warn.
 mkdir -p "$C/run/live/medium" "$C/tmp/at"; cp test/assistant.py test/fake-ai.py test/create.py "$C/tmp/at/"; chmod -R a+rX "$C/tmp/at"
-u 'python3 /tmp/at/assistant.py rules'; u 'python3 /tmp/at/assistant.py store'; u 'python3 /tmp/at/assistant.py ubuntu'
+u 'python3 /tmp/at/assistant.py rules'; u 'python3 /tmp/at/assistant.py store'; u 'python3 /tmp/at/assistant.py ubuntu'; u 'python3 /tmp/at/assistant.py vscode'
 u 'timeout 700 python3 /tmp/at/assistant.py live' || echo "::warning::The assistant's live AI check didn't pass. See the log."
 # Create: entered with bwrap instead of chroot, because sandboxes can't start inside a chroot
 # (on Ubuntu 24.04, `sysctl kernel.apparmor_restrict_unprivileged_userns=0` first)

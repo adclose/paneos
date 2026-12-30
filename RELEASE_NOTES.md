@@ -1,5 +1,7 @@
 **New Task Manager.** Live graphs for processor, memory, drives, network and graphics, and what each app uses. It is [Resources](https://github.com/nokyan/resources), with PaneOS's look.
 
+**Better basics.** New Photos, Calculator and Notepad, plus Disks, Disk Usage and Bluetooth. VS Code is in the Start menu: it comes from Microsoft the first time you open it.
+
 **Ubuntu's apps in the store.** Thousands of open source apps from Ubuntu's archives, next to Flathub's. Whatever you add with `apt`, from the store or a terminal, shows up in the Start menu with an icon.
 
 **Create.** Wish for something, and the Assistant finds an app that does it, builds you one, or helps you change PaneOS and send the change as a pull request. Everything it builds runs in a sandbox. **sources.txt** lists where the source of every package is.

@@ -1,0 +1,5 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Bluetooth settings, or a plain answer on a computer without Bluetooth
+ls -d /sys/class/bluetooth/hci* > /dev/null 2>&1 && exec blueman-manager
+(exec -a blueman-manager zenity --info --title=Bluetooth --icon=paneos-bluetooth --width=360 --text="This computer doesn't have Bluetooth, or it's switched off. Some laptops have a key or a firmware setting for it. A USB Bluetooth adapter works too.") 2> /dev/null

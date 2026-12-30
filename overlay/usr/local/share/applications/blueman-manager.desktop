@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Bluetooth
+Comment=Connect headphones, mice, keyboards and phones
+Exec=paneos-bluetooth
+Icon=paneos-bluetooth
+Categories=Settings;HardwareSettings;
+Keywords=bluetooth;pair;headphones;mouse;keyboard;wireless;
+StartupNotify=true
+StartupWMClass=blueman-manager

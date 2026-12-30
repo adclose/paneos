@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Bluetooth
+Comment=The Bluetooth icon by the clock, only on computers that have Bluetooth
+Exec=sh -c "ls -d /sys/class/bluetooth/hci* > /dev/null 2>&1 && exec blueman-applet"
+Icon=paneos-bluetooth

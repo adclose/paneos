@@ -50,5 +50,7 @@ P
   said installed-1 240; window Calculator 60 && open=1 || { open=; missed "the store app"; }; shot 6; show 6
   [ -z "$open" ] || close; m "sendkey ctrl-c"; sleep 1; t 'clear; python3 -c "import workshop; workshop.install('"'focus-timer'"')" 2>&1 | tail -1 | sudo tee /dev/ttyS0; echo installed-2 | sudo tee /dev/ttyS0; clear; paneos-app run focus-timer'; said installed-2 60; window 'Focus Timer' 60 && open=1 || { open=; missed "the shelf app"; }; shot 7; show 7   # from the community shelf, in its own sandbox
   [ -z "$open" ] || close; m "sendkey ctrl-c"; sleep 1; t 'clear; sudo apt-get update; sudo apt-get -y install 3dchess ffmpeg; echo installed-3 | sudo tee /dev/ttyS0; clear; paneos-start'; said installed-3 180; sleep $D; for k in f f m p e g; do m "sendkey $k"; done; sleep 3; shot 8; show 8   # apps added in a terminal are in the Start menu
+  m "sendkey esc"; sleep 1; t 'clear; loupe /usr/share/backgrounds/xfce/xfce-blue.jpg & gnome-calculator & sleep 1; clear'; window 'xfce-blue' 30; window Calculator 30; shot 10; show 10   # Photos and Calculator
+  close; close; t 'clear; gnome-disks & sleep 1; clear'; window '\*Disks' 30; shot 11; show 11   # Disks
 fi
 echo "boot: ok"

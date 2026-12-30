@@ -12,7 +12,7 @@ A bare-bones Linux that looks like Windows 11, borrows the best of macOS, and us
 | `paneos-arm64.iso` | ARM: virtual machines on Apple silicon Macs (UTM, Parallels, VMware Fusion) and ARM computers that start from a standard UEFI USB stick. Not for Raspberry Pi or Snapdragon laptops, which need their own start-up files |
 
 
-Built on Ubuntu 26.04 LTS and XFCE, with no snaps. An **Assistant** finds apps, changes settings, updates and troubleshoots the computer in plain words. Also comes with the Brave browser and two AI coding tools for the terminal: `opencode` and `claude`.
+Built on Ubuntu 26.04 LTS and XFCE, with no snaps. An **Assistant** finds apps, changes settings, updates and troubleshoots the computer in plain words. VS Code is one click away in the Start menu. Also comes with the Brave browser and two AI coding tools for the terminal: `opencode` and `claude`.
 
 ## Try it
 - **Virtual machine:** 64-bit Linux guest, 2 CPUs, 4 GB RAM, attach the ISO. On an Apple silicon Mac use the ARM one, and choose "virtualize", not "emulate".

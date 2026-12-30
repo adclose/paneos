@@ -10,8 +10,8 @@ from gi.repository import Gtk, Gdk, GdkX11, Gio, GLib, Pango
 
 BAR = 48
 RECENT = os.path.join(GLib.get_user_data_dir(), "paneos-start-recent.json")
-PINNED = ["paneos-assistant", "rustyfiles", "brave-browser", "xfce4-terminal", "org.xfce.mousepad", "xfce-settings-manager", "paneos-wallpaper",
-          "galculator", "net.nokyan.Resources", "org.xfce.ristretto", "org.gnome.DejaDup", "xfce-display-settings",
+PINNED = ["paneos-assistant", "rustyfiles", "brave-browser", "xfce4-terminal", "org.gnome.TextEditor", "code", "xfce-settings-manager", "paneos-wallpaper",
+          "org.gnome.Calculator", "net.nokyan.Resources", "org.gnome.Loupe", "org.gnome.DejaDup", "xfce-display-settings", "blueman-manager",
           "org.pulseaudio.pavucontrol", "paneos-install"]
 CSS = b"""
 window.start { background: transparent; }

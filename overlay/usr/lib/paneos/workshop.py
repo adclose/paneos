@@ -191,6 +191,12 @@ def ask(url, token=None, data=None, method=None, raw=False):
         x = Problem(f"GitHub answered: {t[:300] or e.code}"); x.code = e.code; raise x from None
     except (OSError, ValueError): x = Problem("GitHub can't be reached. Check the internet connection."); x.code = 0; raise x from None
 
+def listed():
+    """The list of the shelf's files as git gives it. GitHub answers only 60 questions an hour for everyone behind one internet connection, but git isn't counted."""
+    with tempfile.TemporaryDirectory() as t:
+        run("git", "clone", "-q", "--bare", "--depth", "1", "--filter=tree:0", "--single-branch", "--branch", "main", f"{GIT}/{REPO}.git", t + "/r", timeout=60); L = run("git", "-C", t + "/r", "ls-tree", "-r", "-t", "-z", "main:apps", timeout=60)
+    return [dict(zip(("mode", "type", "sha"), m.split())) | {"path": p} for m, _, p in (x.partition("\t") for x in (L if isinstance(L, str) else L.stdout).split("\0") if x)]
+
 def shelf(fresh=False):
     """{slug: {version, files, name, summary, …}} of the community apps, kept for half an hour"""
     f = CACHE + "/community.json"
@@ -202,8 +208,12 @@ def shelf(fresh=False):
     try: T = ask(f"{API}/repos/{REPO}/git/trees/main:apps?recursive=1"); T = T["tree"] if isinstance(T, dict) and isinstance(T.get("tree"), list) else []
     except Problem as e:
         if e.code == 404: return {}
-        if old: return old
-        raise
+        try:
+            if e.code not in (403, 429): raise
+            T = listed()
+        except Problem:
+            if old: return old
+            raise
     out = {}
     for t in T:
         s, _, n = t["path"].partition("/")

@@ -11,7 +11,14 @@ case ${1:-} in
 upgrade) apt -qq update; dpkg --configure -a; apt -y --with-new-pkgs upgrade;;
 install|install-app) name "${2:-}"; [ $1 = install ] && r=--no-install-recommends || r=--install-recommends; [ "$(find /var/lib/apt/lists -name '*Packages*' | head -1)" ] || apt -qq update; real "$2"; plan install $r -- "$2" || exit 3; apt -y install $r -- "$2";;
 remove) name "${2:-}"; real "$2"; if grep -qxF -- "$2" $B; then echo "$2 is a part of PaneOS."; exit 3; fi; if plan remove --auto-remove -- "$2" > /dev/null; then apt -y remove --auto-remove -- "$2"; else plan remove -- "$2" || exit 3; apt -y remove -- "$2"; fi;;
+vscode) # from Microsoft's own package source, checked against its published signing key; the names are those its package uses itself
+  K=/usr/share/keyrings/microsoft.gpg; S=/etc/apt/sources.list.d/vscode.sources; T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+  curl -fsSL --proto '=https' --retry 2 -o "$T/k.asc" https://packages.microsoft.com/keys/microsoft.asc
+  fpr=$(gpg --homedir "$T" --batch --show-keys --with-colons "$T/k.asc" 2> /dev/null | awk -F: '$1=="fpr"{print $10}'); [ "$fpr" = BC528686B50D79E339D3721CEB3E94ADBE1229CF ] || { echo "Microsoft's signing key isn't the expected one."; exit 3; }
+  gpg --homedir "$T" --batch --yes --dearmor -o "$T/k.gpg" "$T/k.asc" 2> /dev/null; [ -s "$S" ] || new=1; install -m644 "$T/k.gpg" $K
+  printf 'Types: deb\nURIs: https://packages.microsoft.com/repos/code\nSuites: stable\nComponents: main\nArchitectures: amd64,arm64,armhf\nSigned-By: %s\n' $K > $S; chmod 644 $S
+  if ! { apt -q update && plan install --no-install-recommends -- code && apt -y install --no-install-recommends -- code; }; then [ -z "${new:-}" ] || rm -f $S; exit 3; fi;;
 timezone) [[ ${2:-} =~ ^[A-Za-z0-9_+/-]+$ && -f /usr/share/zoneinfo/$2 ]] || exit 2; timedatectl set-timezone "$2" || { ln -sf "/usr/share/zoneinfo/$2" /etc/localtime; echo "$2" > /etc/timezone; };;
 hostname) [[ ${2:-} =~ ^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$ ]] || exit 2; sed -i "s/^127\.0\.1\.1.*/127.0.1.1 $2/" /etc/hosts; hostnamectl set-hostname "$2" || echo "$2" > /etc/hostname;;
-*) echo "usage: admin upgrade|install PACKAGE|install-app PACKAGE|remove PACKAGE|timezone ZONE|hostname NAME" >&2; exit 2;;
+*) echo "usage: admin upgrade|install PACKAGE|install-app PACKAGE|remove PACKAGE|vscode|timezone ZONE|hostname NAME" >&2; exit 2;;
 esac

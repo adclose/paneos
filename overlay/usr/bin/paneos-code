@@ -1,0 +1,19 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Opens VS Code. Microsoft's license doesn't let others hand out copies of it, so it isn't in PaneOS itself: the first time, this offers to get it from Microsoft.
+[ ! -x /usr/bin/code ] || exec /usr/bin/code "$@"
+z(){ (exec -a code zenity --title="VS Code" "$@") 2> /dev/null; }   # named code, so that the taskbar shows its icon
+z --question --icon=vscode --width=420 --ok-label=Install --cancel-label="Not now" --text="<b>Install VS Code?</b>
+
+It's free and comes straight from Microsoft (about 120 MB). It isn't open source and sends Microsoft usage data unless you turn that off in its settings.
+
+By installing it you accept <a href=\"https://code.visualstudio.com/license\">Microsoft's license</a>." || exit 0
+if [ -d /run/live/medium ]; then as="sudo -n"; else as=pkexec; fi
+L=$(mktemp); trap 'rm -f "$L"' EXIT
+$as /usr/lib/paneos/admin vscode > "$L" 2>&1 & P=$!
+(while kill -0 $P 2> /dev/null; do echo; sleep .5; done) | z --progress --pulsate --auto-close --no-cancel --width=420 --text="Getting VS Code from Microsoft…"
+wait $P; e=$?
+[ -x /usr/bin/code ] && exec /usr/bin/code "$@"
+[ $e = 126 ] || [ $e = 127 ] || z --error --width=420 --no-markup --text="VS Code couldn't be installed. Check the internet connection and try again.
+
+$(tail -n 2 "$L" | cut -c1-300)"
