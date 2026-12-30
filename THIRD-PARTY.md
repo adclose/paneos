@@ -28,7 +28,7 @@ Added on top of those:
 | 71 photo wallpapers, cropped and resized; the cropped CC BY-SA photos are under the same license as their originals | CC0, CC BY and CC BY-SA: one line per photo with its photographer, license and Commons page number in `photos/photos.tsv`, and in the system in the wallpaper picker and `/usr/share/doc/paneos/PHOTOS.md` | https://commons.wikimedia.org/ |
 | opencode 1.19.6, unmodified | MIT | https://github.com/anomalyco/opencode |
 
-VS Code is not included, because Microsoft's license doesn't allow handing out copies. Its Start menu entry downloads it from Microsoft once you agree to that license.
+VS Code is not included, because Microsoft's license doesn't allow handing out copies. Its Start menu entry downloads it from Microsoft once you agree to that license. The same goes for the closed source apps in Starter Apps (Discord, Steam, Spotify, Zoom, Slack), which come from Flathub when picked, for DaVinci Resolve, which you download from Blackmagic Design yourself, and for NVIDIA's driver, which comes from Ubuntu's archives.
 
 **Apps from the Assistant's Apps page are not included.** They are downloaded from [Flathub](https://flathub.org) or Ubuntu's archives when you install them, each under
 its own license. The AI models the Assistant uses are online services with their own terms: see [OpenCode's](https://opencode.ai/docs/zen).

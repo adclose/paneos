@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Checks the assistant inside the built system, as an ordinary user: assistant.py rules | store | ubuntu | vscode | live
+"""Checks the assistant inside the built system, as an ordinary user: assistant.py rules | store | ubuntu | vscode | graphics | resolve | live
 rules: nothing changes without permission, even when the person's own opencode settings allow everything (uses fake-ai.py)
 store: the real app store answers and its signing key works
 ubuntu: apps from Ubuntu get into the Start menu with an icon, however they were installed, and leave it again
@@ -67,6 +67,22 @@ elif what == "vscode":
     r = admin("vscode"); assert r.returncode == 0, r.stdout[-1500:] + r.stderr[-1500:]; r = subprocess.run(["sudo", "-n", "apt-get", "update"], capture_output=True, text=True); assert r.returncode == 0 and "configured multiple times" not in r.stderr, r.stderr
     print("VS Code", subprocess.run(["code", "--version"], capture_output=True, text=True).stdout.split()[:1], [l for l in subprocess.run(["dpkg", "-L", "code"], capture_output=True, text=True).stdout.split() if l.endswith(".desktop")])
     L = system.list_apps()["apps"]; assert it()["removable"] and [x["name"] for x in L if "code" in x["id"].lower() or "Visual Studio" in x["name"]] == ["VS Code"], L; r = admin("remove", "code"); assert r.returncode == 0, r; assert not it()["removable"]
+elif what == "graphics":
+    # the driver tool, with made-up cards: the right driver for each, and the newest one really installs, with its kernel module, and leaves again
+    import tempfile; T = tempfile.mkdtemp(); os.chmod(T, 0o755); D = T + "/devices/pci0000:00/0000:01:00.0"; os.makedirs(D); os.environ["UBUNTU_DRIVERS_SYS_DIR"] = T; import gpu; system.refresh()
+    def card(v, p): open(D + "/modalias", "w").write(f"pci:v0000{v}d0000{p}sv00001043sd00008856bc03sc00i00"); c = gpu.cards()[0]; r = gpu.check(c); print(c["name"], "->", r["state"], r.get("do", "")); return c, r
+    c, new = card("10DE", "2786"); assert "4070" in c["name"] and new["state"] == "get" and gpu.fit().endswith("-open"), (c, new); newest = gpu.fit(); assert card("10DE", "1C03")[1]["state"] == "get" and not gpu.fit().endswith("-open"); assert card("10DE", "1184")[1]["state"] == "old"; assert card("1002", "747E")[1]["state"] == "old"; os.makedirs(T + "/amdgpu"); os.symlink(T + "/amdgpu", D + "/driver"); assert card("1002", "747E")[1]["state"] == "get"; os.remove(D + "/driver"); assert card("1AF4", "1050")[1]["state"] == "ok"
+    card("10DE", "2786"); admin = lambda *x: subprocess.run(["sudo", "-n", f"UBUNTU_DRIVERS_SYS_DIR={T}", "/usr/lib/paneos/admin", *x], capture_output=True, text=True); r = admin("graphics", "nvidia"); assert r.returncode == 0, r.stdout[-1500:] + r.stderr[-1500:]
+    m = subprocess.run("find /usr/lib/modules -name 'nvidia.ko*'; dpkg -l | grep -cE '^ii +(gcc|gcc-[0-9]+|nvidia-dkms[^ ]*) '", shell=True, capture_output=True, text=True).stdout.split(); print(newest, m); assert len(m) == 2 and m[1] == "0"; assert gpu.check(gpu.cards()[0])["state"] == "restart"
+    for x in ("amd", "intel"): r = admin("graphics", x); assert r.returncode == 0, r.stdout[-900:] + r.stderr[-900:]
+    r = admin("graphics", "builtin"); assert r.returncode == 0, r.stdout[-900:] + r.stderr[-900:]; assert gpu.check(gpu.cards()[0])["state"] == "get"
+elif what == "resolve":
+    # DaVinci Resolve's steps, with a stand-in for the installer that only its maker may hand out
+    import tempfile, zipfile; T = tempfile.mkdtemp(); z = T + "/DaVinci_Resolve_99.1_Linux.zip"; admin = lambda *x: subprocess.run(["sudo", "-n", "/usr/lib/paneos/admin", "resolve", *x], capture_output=True, text=True)
+    with zipfile.ZipFile(z, "w") as o: o.writestr("Linux_Installation_Instructions.pdf", "x"); o.writestr("DaVinci_Resolve_99.1_Linux.run", '#!/bin/sh\n[ "$SKIP_PACKAGE_CHECK $*" = "1 -i -y -a" ] || exit 1\nmkdir -p /opt/resolve/bin /opt/resolve/libs; cp /bin/true /opt/resolve/bin/resolve; touch /opt/resolve/libs/libglib-2.0.so.0 /opt/resolve/libs/libother.so\n')
+    os.symlink(z, T + "/DaVinci_Resolve_98_Linux.zip"); open(T + "/other.run", "w").write("#!/bin/sh\ntouch /tmp/ran\n")
+    for bad in (T + "/other.run", T + "/DaVinci_Resolve_98_Linux.zip", T + "/none/DaVinci_Resolve_1_Linux.zip"): assert admin(bad).returncode, bad
+    r = admin(z); assert r.returncode == 0, r.stdout[-900:] + r.stderr[-900:]; assert sorted(os.listdir("/opt/resolve/libs")) == ["libother.so", "not-used"]; subprocess.run(["sudo", "-n", "rm", "-r", "/opt/resolve"], check=True)
 elif what == "live":
     c = Chat("reject"); L = c.s.models(); print("free models:", [x[1] for x in L if x[3]]); m = c.s.pick(); print("chosen:", m); assert m and m[3]
     for q, want in (("Turn on dark mode", "paneos_change_setting"), ("Find me a good free photo editor", "paneos_search_apps"), ("Please install GIMP", "paneos_install_app"), ("I wish I had something that reminds me to drink water every hour", "paneos_suggest_ways")):

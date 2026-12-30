@@ -3,7 +3,7 @@
 <policyconfig>
   <vendor>PaneOS</vendor>
   <action id="org.paneos.admin">
-    <description>Update PaneOS, install a package, or change the time zone or computer name</description>
+    <description>Update PaneOS, install a package or a driver, or change the time zone or computer name</description>
     <message>Enter your password to let PaneOS make this change</message>
     <icon_name>system-software-update</icon_name>
     <defaults><allow_any>auth_admin</allow_any><allow_inactive>auth_admin</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>

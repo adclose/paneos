@@ -10,6 +10,9 @@ xserver-xorg-core xserver-xorg-input-libinput x11-xserver-utils xinit xinput lib
 # desktop
 xfce4-session xfwm4 xfce4-panel xfdesktop4 xfce4-settings xfconf xfce4-docklike-plugin xfce4-pulseaudio-plugin xfce4-power-manager xfce4-notifyd pavucontrol
 xfce4-terminal gnome-text-editor resources xfce4-screenshooter loupe gnome-calculator gnome-disk-utility baobab blueman lxpolkit
+libreoffice-writer libreoffice-calc libreoffice-impress libreoffice-gtk3 fonts-crosextra-carlito fonts-crosextra-caladea fonts-liberation
+file-roller gnome-snapshot gstreamer1.0-pipewire gstreamer1.0-plugins-good simple-scan sane-airscan gnome-clocks timeshift ufw gufw
+remmina remmina-plugin-rdp remmina-plugin-secret pciutils ubuntu-drivers-common dconf-cli
 python3-gi gir1.2-gtk-3.0 gir1.2-wnck-3.0 librsvg2-common xdg-utils xdg-user-dirs gvfs-backends gvfs-fuse udisks2 upower
 fontconfig fonts-dejavu-core fonts-cascadia-code
 # installing to disk

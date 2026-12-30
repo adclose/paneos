@@ -2,6 +2,12 @@
 
 **Better basics.** New Photos, Calculator and Notepad, plus Disks, Disk Usage and Bluetooth. VS Code is in the Start menu: it comes from Microsoft the first time you open it.
 
+**Graphics Drivers.** Finds your video card and installs the right, current driver for it: NVIDIA's from Ubuntu's tested set, and the video and computing parts for AMD and Intel.
+
+**Ready for work.** LibreOffice opens Word, Excel and PowerPoint files. Also new: Camera, Scanner, Clock, Zip Files, Remote Desktop, System Restore and a firewall, which is on.
+
+**Starter Apps.** Pick from Discord, Steam, Spotify, Zoom, GIMP and more at your first sign-in and get them in one go. DaVinci Resolve has a guided installation.
+
 **Ubuntu's apps in the store.** Thousands of open source apps from Ubuntu's archives, next to Flathub's. Whatever you add with `apt`, from the store or a terminal, shows up in the Start menu with an icon.
 
 **Create.** Wish for something, and the Assistant finds an app that does it, builds you one, or helps you change PaneOS and send the change as a pull request. Everything it builds runs in a sandbox. **sources.txt** lists where the source of every package is.

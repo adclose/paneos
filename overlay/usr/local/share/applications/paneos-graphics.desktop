@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Graphics Drivers
+Comment=Find your video card and install the right driver
+Exec=paneos-graphics
+Icon=paneos-graphics
+Categories=Settings;HardwareSettings;
+Keywords=gpu;nvidia;amd;intel;driver;video card;graphics;
+StartupNotify=true
+StartupWMClass=paneos-graphics

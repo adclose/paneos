@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Starter Apps
+Comment=Pick popular apps and get them in one go
+Exec=paneos-welcome
+Icon=paneos-welcome
+Categories=System;
+Keywords=apps;install;welcome;popular;
+StartupNotify=true
+StartupWMClass=paneos-welcome

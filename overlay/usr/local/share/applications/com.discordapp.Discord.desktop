@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Discord
+Comment=Chat, voice and communities
+Exec=paneos-get com.discordapp.Discord
+Icon=com.discordapp.Discord
+Categories=Network;InstantMessaging;
+Keywords=chat;voice;gaming;
+StartupNotify=true
+StartupWMClass=discord

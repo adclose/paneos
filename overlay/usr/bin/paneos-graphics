@@ -1,0 +1,43 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Graphics Drivers: finds the video cards and installs the right, current driver for each"""
+import subprocess, sys; sys.path.insert(0, "/usr/lib/paneos")
+import gpu, system, ui; from gi.repository import Gtk
+class Win(Gtk.Window):
+    def __init__(self):
+        super().__init__(title="Graphics Drivers", icon_name="paneos-graphics", default_width=640, window_position=Gtk.WindowPosition.CENTER, resizable=False); self.connect("destroy", lambda *_: Gtk.main_quit()); self.v = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, border_width=22); self.add(self.v); self.look(True)
+    def clear(self):
+        for c in self.v.get_children(): self.v.remove(c)
+    def look(self, fresh=False):
+        self.clear(); s = Gtk.Box(spacing=12); p = Gtk.Spinner(); p.start(); s.pack_start(p, False, False, 0); s.pack_start(ui.label("Looking at your graphics card and the newest drivers…"), False, False, 0); self.v.pack_start(s, False, False, 0); self.show_all()
+        def work():
+            if fresh:
+                try: system.refresh()
+                except system.Problem: pass   # offline: what is known already still helps
+            return [c | gpu.check(c) for c in gpu.cards()]
+        ui.bg(work, self.fill)
+    def fill(self, C, e):
+        self.clear(); self.v.pack_start(ui.label("Graphics Drivers", "u-h"), False, False, 0)
+        if e or not C: self.v.pack_start(ui.label(e or "No graphics card was found. The computer uses a basic display."), False, False, 0)
+        for c in C or []:
+            r = ui.cls(Gtk.Box(spacing=14), "u-card", *(["u-note"] if c["state"] in ("get", "restart") else [])); r.pack_start(ui.icon({"ok": "emblem-default", "old": "dialog-warning"}.get(c["state"], "paneos-graphics"), 36), False, False, 0); t = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4); t.pack_start(ui.label(c["name"], "u-g"), False, False, 0); t.pack_start(ui.label(c["text"], "u-dim", width=50), False, False, 0); r.pack_start(t, True, True, 0); self.v.pack_start(r, False, False, 0)
+            if c["state"] == "get":
+                b = ui.button(c["do"], lambda c=c: self.go(c["job"]), "u-go"); r.pack_start(b, False, False, 0)
+                if ui.LIVE: b.set_sensitive(False)
+            if c["state"] == "restart": r.pack_start(ui.button("Restart", lambda: subprocess.Popen(["xfce4-session-logout", "--reboot"]), "u-go"), False, False, 0)
+        if ui.LIVE and any(c["state"] == "get" for c in C or []): self.v.pack_start(ui.label("You're trying PaneOS out. Install PaneOS first, then get the driver: it needs a restart, which would undo it now.", "u-dim"), False, False, 0)
+        if any(c["maker"] == "NVIDIA" for c in C or []): self.v.pack_start(ui.label("NVIDIA's driver isn't open source. It comes from Ubuntu, tested with this system, and is updated with it. If the screen misbehaves after installing it, go back to the built-in one.", "u-dim", "u-small", width=74), False, False, 0)
+        f = Gtk.Box(spacing=8, halign=Gtk.Align.END)
+        if system.run("sh", "-c", "dpkg-query -W -f '${db:Status-Abbrev}\\n' 'nvidia-driver-*' 2>/dev/null | grep -c ^ii", ok=False) not in ("", "0"): f.pack_start(ui.button("Go back to the built-in driver", lambda: self.go("builtin")), False, False, 0)
+        f.pack_start(ui.button("Check again", lambda: self.look(True)), False, False, 0); self.v.pack_start(f, False, False, 0); self.show_all(); self.resize(1, 1)
+    def go(self, job):
+        self.clear(); self.v.pack_start(ui.label("Changing the driver", "u-h"), False, False, 0); t = ui.label("Preparing…"); b = Gtk.ProgressBar(); self.v.pack_start(t, False, False, 0); self.v.pack_start(b, False, False, 0); self.v.pack_start(ui.label("Keep the computer on until this is done.", "u-dim"), False, False, 0); self.show_all()
+        def show(x, p): t.set_text(x); b.set_fraction(min(1, p)) if p is not None else b.pulse()
+        stop = ui.follow("graphics", show)
+        def end(r, e):
+            stop(); self.clear(); self.v.pack_start(ui.label("That didn't work" if e else "Restart to finish" if job in ("nvidia", "builtin") else "Done", "u-h"), False, False, 0); self.v.pack_start(ui.label(e[-500:] if e else "The driver is in place and takes over after a restart." if job in ("nvidia", "builtin") else "Everything for your card is installed."), False, False, 0)
+            f = Gtk.Box(spacing=8, halign=Gtk.Align.END); f.pack_start(ui.button("Back" if e else "Later" if job in ("nvidia", "builtin") else "OK", self.look), False, False, 0)
+            if not e and job in ("nvidia", "builtin"): f.pack_start(ui.button("Restart now", lambda: subprocess.Popen(["xfce4-session-logout", "--reboot"]), "u-go"), False, False, 0)
+            self.v.pack_start(f, False, False, 0); self.show_all()
+        ui.bg(lambda: system.as_root("graphics", job, key="graphics", text="Downloading and installing…"), end)
+ui.start("paneos-graphics"); Win(); Gtk.main()

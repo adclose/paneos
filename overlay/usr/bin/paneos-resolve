@@ -1,0 +1,38 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""DaVinci Resolve. Its maker, Blackmagic Design, gives it away only through a form on its own site, so nobody else can hand it out or fetch it. This
+opens that page, waits for the download to arrive in Downloads, and does the parts of the installation that are hard on Linux."""
+import glob, os, shutil, subprocess, sys, zipfile; sys.path.insert(0, "/usr/lib/paneos")
+APP = "/opt/resolve/bin/resolve"
+if os.path.exists(APP) and "--again" not in sys.argv: os.execv(APP, [APP, *sys.argv[1:]])
+import gpu, system, ui; from gi.repository import GLib
+PAGE = "https://www.blackmagicdesign.com/products/davinciresolve"; seen = {}
+def found():
+    """The newest finished download, once its size has stopped changing"""
+    try: D = subprocess.run(["xdg-user-dir", "DOWNLOAD"], capture_output=True, text=True).stdout.strip()
+    except OSError: D = ""
+    for f in sorted((f for e in ("zip", "run") for f in glob.glob(f"{D or os.path.expanduser('~/Downloads')}/DaVinci_Resolve*_Linux*.{e}")), key=os.path.getmtime, reverse=True):
+        n = os.path.getsize(f); ok = seen.get(f) == n and n > 0 and (f.endswith(".run") or zipfile.is_zipfile(f)); seen[f] = n
+        if ok: return f
+def first():
+    d.show("Get DaVinci Resolve", "Professional video editing, free from Blackmagic Design. It isn't open source.\n\n1. Their page opens. Choose the free “DaVinci Resolve” for Linux and fill in their form.\n2. Keep this window open. When the download is done, PaneOS installs it.\n\nGood to know: it needs a strong graphics card, and on Linux the free version can't open most phone and camera videos (H.264, H.265 and AAC sound).", ("Not now", d.destroy), ("Open the page", wait))
+def wait():
+    subprocess.Popen(["xdg-open", PAGE], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); d.show("Waiting for the download", "Fill in the form on Blackmagic's page and download the Linux version. This goes on by itself when the file is complete.", ("Open the page again", wait), ("Cancel", d.destroy), bar=True); on[0] += 1; me = on[0]
+    def look():
+        if me != on[0] or not d.get_visible(): return False
+        if f := found(): ask(f); return False
+        d.bar.pulse(); return True
+    GLib.timeout_add(1500, look)
+def ask(f):
+    on[0] += 1; n = os.path.getsize(f); room = shutil.disk_usage("/").free
+    if room < n * 4: d.show("Not enough room", f"Installing it needs about {n * 4 / 1e9:.0f} GB, and {room / 1e9:.0f} GB is free.", ("Close", d.destroy)); return
+    c = gpu.needs(); w = [("Install", lambda: d.work("Installing DaVinci Resolve", "resolve", lambda: system.as_root("resolve", f, key="resolve", text="This takes a few minutes…"), done))]
+    d.show("Install DaVinci Resolve?", f"Found {os.path.basename(f)} ({n / 1e9:.1f} GB) in {os.path.dirname(f)}. Go on only if you downloaded it from Blackmagic yourself: its installer runs with full rights." + (f"\n\nYour {c['name']} needs its driver too, or Resolve won't start. You can get it from Graphics Drivers." if c else ""), ("Not now", d.destroy), *([("Graphics Drivers", lambda: subprocess.Popen(["paneos-graphics"], start_new_session=True))] if c else []), *w)
+def done(): d.show("DaVinci Resolve is ready", "It's in the Start menu. You can delete the download now.", ("Close", d.destroy), ("Open it", lambda: (subprocess.Popen([APP], start_new_session=True), d.destroy())))
+on = [0]; ui.start("resolve"); d = ui.Dialog("DaVinci Resolve", "DV_Resolve")
+if ui.LIVE and "--again" not in sys.argv: d.show("Install PaneOS first", "DaVinci Resolve is too big to install while you're trying PaneOS out. After PaneOS is on this computer, open this again.", ("Close", d.destroy))
+else:
+    found(); f = found()
+    if f: ask(f)
+    else: first()
+d.run()

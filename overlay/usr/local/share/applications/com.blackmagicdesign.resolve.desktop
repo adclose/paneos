@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=DaVinci Resolve
+Comment=Professional video editing
+Exec=paneos-resolve %U
+Icon=DV_Resolve
+Categories=AudioVideo;Video;
+Keywords=davinci;video;editor;movie;color;blackmagic;
+StartupNotify=true
+StartupWMClass=resolve

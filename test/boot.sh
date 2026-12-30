@@ -52,5 +52,8 @@ P
   [ -z "$open" ] || close; m "sendkey ctrl-c"; sleep 1; t 'clear; sudo apt-get update; sudo apt-get -y install 3dchess ffmpeg; echo installed-3 | sudo tee /dev/ttyS0; clear; paneos-start'; said installed-3 180; sleep $D; for k in f f m p e g; do m "sendkey $k"; done; sleep 3; shot 8; show 8   # apps added in a terminal are in the Start menu
   m "sendkey esc"; sleep 1; t 'clear; loupe /usr/share/backgrounds/xfce/xfce-blue.jpg & gnome-calculator & sleep 1; clear'; window 'xfce-blue' 30; window Calculator 30; shot 10; show 10   # Photos and Calculator
   close; close; t 'clear; gnome-disks & sleep 1; clear'; window '\*Disks' 30; shot 11; show 11   # Disks
+  close; t 'clear; (sudo ufw status | head -1; systemctl is-active ufw) | sudo tee /dev/ttyS0; clear; paneos-graphics & sleep 1; clear'; said 'Status: active' 30; window '\*Graphics Drivers' 60; sleep 12; shot 12; show 12   # looks for the card and its driver
+  close; t 'clear; paneos-welcome & sleep 1; clear'; window '\*Starter Apps' 60; shot 13; show 13
+  close; t 'clear; libreoffice --writer & sleep 1; clear'; window 'LibreOffice Writer' 90; sleep 5; shot 14; show 14
 fi
 echo "boot: ok"

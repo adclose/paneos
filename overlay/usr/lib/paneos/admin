@@ -9,7 +9,8 @@ real(){ apt-cache show -- "$1" > /dev/null 2>&1 || { echo "There is no package c
 plan(){ apt -s "$@" > /run/paneos-plan; if grep -qE '^Inst snapd ' /run/paneos-plan; then echo "That package only fetches a snap, which PaneOS doesn't use."; exit 3; fi; for p in $(awk '$1=="Remv"{sub(/:.*/,"",$2); print $2}' /run/paneos-plan); do if grep -qxF -- "$p" $B; then echo "That would take out $p, a part of PaneOS."; return 1; fi; done; }
 case ${1:-} in
 upgrade) apt -qq update; dpkg --configure -a; apt -y --with-new-pkgs upgrade;;
-install|install-app) name "${2:-}"; [ $1 = install ] && r=--no-install-recommends || r=--install-recommends; [ "$(find /var/lib/apt/lists -name '*Packages*' | head -1)" ] || apt -qq update; real "$2"; plan install $r -- "$2" || exit 3; apt -y install $r -- "$2";;
+install|install-app) name "${2:-}"; [ $1 = install ] && r=--no-install-recommends || r=--install-recommends; [ "$(find /var/lib/apt/lists -name '*Packages*' | head -1)" ] || apt -qq update; real "$2"; plan install $r -- "$2" || exit 3; apt -y install $r -- "$2"
+  if [ "$2" = kdeconnect ] && [ -x /usr/sbin/ufw ]; then ufw allow 1714:1764/tcp comment 'KDE Connect'; ufw allow 1714:1764/udp comment 'KDE Connect'; fi;;   # it can't reach the phone otherwise
 remove) name "${2:-}"; real "$2"; if grep -qxF -- "$2" $B; then echo "$2 is a part of PaneOS."; exit 3; fi; if plan remove --auto-remove -- "$2" > /dev/null; then apt -y remove --auto-remove -- "$2"; else plan remove -- "$2" || exit 3; apt -y remove -- "$2"; fi;;
 vscode) # from Microsoft's own package source, checked against its published signing key; the names are those its package uses itself
   K=/usr/share/keyrings/microsoft.gpg; S=/etc/apt/sources.list.d/vscode.sources; T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
@@ -18,7 +19,35 @@ vscode) # from Microsoft's own package source, checked against its published sig
   gpg --homedir "$T" --batch --yes --dearmor -o "$T/k.gpg" "$T/k.asc" 2> /dev/null; [ -s "$S" ] || new=1; install -m644 "$T/k.gpg" $K
   printf 'Types: deb\nURIs: https://packages.microsoft.com/repos/code\nSuites: stable\nComponents: main\nArchitectures: amd64,arm64,armhf\nSigned-By: %s\n' $K > $S; chmod 644 $S
   if ! { apt -q update && plan install --no-install-recommends -- code && apt -y install --no-install-recommends -- code; }; then [ -z "${new:-}" ] || rm -f $S; exit 3; fi;;
+graphics) # the driver Ubuntu recommends for this very card, with ready-made kernel modules for the kernel that comes with it
+  case ${2:-} in
+  nvidia) apt -q update; D=$(ubuntu-drivers devices 2> /dev/null | awk '/recommended/ && $3 ~ /^nvidia-driver-[0-9]+(-open)?$/ {print $3; exit}'); [ "$D" ] || { echo "Ubuntu has no current NVIDIA driver for this card."; exit 4; }
+    [ "$(df --output=avail -k / | tail -1)" -gt 3000000 ] || { echo "The driver needs 3 GB of free space."; exit 5; }
+    M=linux-modules-nvidia-${D#nvidia-driver-}-generic; K=linux-image-generic; plan install --install-recommends -- "$D" "$M" "$K" || exit 3; apt -y install --install-recommends -- "$D" "$M" "$K";;
+  amd) apt -q update; plan install --no-install-recommends mesa-vulkan-drivers libgl1-mesa-dri mesa-opencl-icd || exit 3; apt -y install --no-install-recommends mesa-vulkan-drivers libgl1-mesa-dri mesa-opencl-icd;;
+  intel) apt -q update; plan install --no-install-recommends mesa-vulkan-drivers libgl1-mesa-dri mesa-opencl-icd intel-media-va-driver || exit 3; apt -y install --no-install-recommends mesa-vulkan-drivers libgl1-mesa-dri mesa-opencl-icd intel-media-va-driver;;
+  builtin) L=$(dpkg-query -W -f '${db:Status-Abbrev}${Package}\n' | awk '/^ii/ {print $2}' | grep -E '^(lib)?nvidia-|^linux-(modules|objects|signatures)-nvidia-|^xserver-xorg-video-nvidia-' | grep -vxF -f $B || true); [ "$L" ] || { echo "No NVIDIA driver is installed."; exit 0; }
+    plan remove --auto-remove -- $L || exit 3; apt -y remove --auto-remove -- $L;;
+  *) exit 2;; esac;;
+resolve) # the installer the person downloaded from Blackmagic; its own check looks for package names that Ubuntu has changed
+  [[ ${2:-} =~ ^/[^[:cntrl:]]+/DaVinci_Resolve[A-Za-z0-9._-]*_Linux[A-Za-z0-9._-]*\.(zip|run)$ && -f $2 && ! -L $2 ]] || exit 2; T=$(mktemp -d -p /var/tmp); trap 'rm -rf "$T"' EXIT
+  apt -q update; for p in libapr1t64 libaprutil1t64 libasound2t64 libxcb-composite0 libxcb-cursor0 libxcb-xinerama0 libxcb-xinput0 libglu1-mesa libopengl0 ocl-icd-libopencl1 mesa-opencl-icd libfuse2t64; do dpkg-query -W -f '${Status}' $p 2> /dev/null | grep "ok installed" > /dev/null || echo $p; done > "$T/need"
+  if [ -s "$T/need" ]; then mapfile -t N < "$T/need"; plan install --no-install-recommends "${N[@]}" || exit 3; apt -y install --no-install-recommends "${N[@]}"; fi
+  python3 -I - "$2" "$T/resolve.run" <<'P'
+import re, shutil, sys, zipfile
+src, out = sys.argv[1:]
+if src.endswith(".run"): shutil.copyfile(src, out)
+else:
+    with zipfile.ZipFile(src) as z:
+        n = [x for x in z.namelist() if re.fullmatch(r"(?:[^/]+/)?DaVinci_Resolve[\w.-]*\.run", x)]
+        if len(n) != 1: sys.exit("That zip file doesn't have Resolve's installer in it.")
+        with z.open(n[0]) as i, open(out, "wb") as o: shutil.copyfileobj(i, o, 1 << 20)
+P
+  chmod 700 "$T/resolve.run"; cd "$T"; env -i PATH="$PATH" HOME=/root LC_ALL=C.UTF-8 TMPDIR="$T" SKIP_PACKAGE_CHECK=1 APPIMAGE_EXTRACT_AND_RUN=1 QT_QPA_PLATFORM=offscreen ./resolve.run -i -y -a || { echo "Resolve's installer stopped with an error."; exit 6; }
+  [ -x /opt/resolve/bin/resolve ] || { echo "Resolve's installer finished, but Resolve isn't there."; exit 6; }
+  # it brings older copies of some system libraries, which stop it from starting on a current system
+  mkdir -p /opt/resolve/libs/not-used; for l in libglib-2.0 libgio-2.0 libgmodule-2.0 libgobject-2.0; do for f in /opt/resolve/libs/$l.so*; do [ ! -e "$f" ] || mv "$f" /opt/resolve/libs/not-used/; done; done;;
 timezone) [[ ${2:-} =~ ^[A-Za-z0-9_+/-]+$ && -f /usr/share/zoneinfo/$2 ]] || exit 2; timedatectl set-timezone "$2" || { ln -sf "/usr/share/zoneinfo/$2" /etc/localtime; echo "$2" > /etc/timezone; };;
 hostname) [[ ${2:-} =~ ^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$ ]] || exit 2; sed -i "s/^127\.0\.1\.1.*/127.0.1.1 $2/" /etc/hosts; hostnamectl set-hostname "$2" || echo "$2" > /etc/hostname;;
-*) echo "usage: admin upgrade|install PACKAGE|install-app PACKAGE|remove PACKAGE|vscode|timezone ZONE|hostname NAME" >&2; exit 2;;
+*) echo "usage: admin upgrade|install PACKAGE|install-app PACKAGE|remove PACKAGE|vscode|graphics nvidia/amd/intel/builtin|resolve FILE|timezone ZONE|hostname NAME" >&2; exit 2;;
 esac

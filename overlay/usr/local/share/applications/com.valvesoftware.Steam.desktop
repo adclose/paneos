@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Steam
+Comment=Games
+Exec=paneos-get com.valvesoftware.Steam
+Icon=com.valvesoftware.Steam
+Categories=Game;
+Keywords=games;valve;
+StartupNotify=true
+StartupWMClass=steam

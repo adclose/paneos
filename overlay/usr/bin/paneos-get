@@ -1,0 +1,14 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""The Start menu entry of an app that isn't in PaneOS but is one click away: paneos-get APP-ID. Once it's installed, its own entry takes this one's place."""
+import sys; sys.path.insert(0, "/usr/lib/paneos")
+import picks, system, ui
+id = sys.argv[1] if len(sys.argv) > 1 else ""
+if id not in picks.ALL: sys.exit("usage: paneos-get APP-ID")
+_, name, what, pic, where, free = picks.ALL[id]
+def go(): system.open_app(id); d.destroy()
+def install(): d.work(f"Installing {name}", "app-" + id, lambda: system.install_app(id), go)
+ui.start(id); d = ui.Dialog(name, pic)
+if id in system.installed_ids(): go()
+else:
+    d.show(f"Install {name}?", f"{what}. It's free and comes from Flathub, the app store." + ("" if free else " It isn't open source.") + ("\n\nYou're trying PaneOS out: what you install now is gone after a restart." if ui.LIVE else ""), ("Not now", d.destroy), ("Install", install)); d.run()

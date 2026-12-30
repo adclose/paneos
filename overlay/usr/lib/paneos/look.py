@@ -26,6 +26,8 @@ def set_dark(on):
     except OSError: pass
     for c, p, v in (("xsettings", "/Net/ThemeName", s), ("xsettings", "/Net/IconThemeName", i), ("xfwm4", "/general/theme", s)): subprocess.run(["xfconf-query", "-c", c, "-p", p, "-n", "-t", "string", "-s", v], capture_output=True)
     subprocess.run(["gsettings", "set", "org.gnome.desktop.interface", "color-scheme", "prefer-dark" if on else "prefer-light"], capture_output=True)
+    try: subprocess.run(["dconf", "write", "/org/libreoffice/registry/org.openoffice.Office.Common/Misc/SymbolStyle", "'colibre_dark'" if on else "'colibre'"], capture_output=True)   # LibreOffice's toolbar icons
+    except OSError: pass
     subprocess.run(["xfce4-panel", "-r"], capture_output=True)
     for d in ("paneos-start", "paneos-search"):   # these stay resident, so start them again with the new colors
         if subprocess.run(["pkill", "-u", str(os.getuid()), "-f", f"/usr/bin/{d} --daemon"]).returncode == 0: subprocess.Popen(["sh", "-c", f"sleep 1; exec /usr/bin/{d} --daemon"], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

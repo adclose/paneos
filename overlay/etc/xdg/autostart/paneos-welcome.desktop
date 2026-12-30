@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Starter Apps
+Exec=sh -c "sleep 4; exec paneos-welcome --first"
+Icon=paneos-welcome

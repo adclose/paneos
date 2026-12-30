@@ -309,7 +309,7 @@ def change_setting(name, value):
     except (Problem, OSError, ValueError): old = None
     s.put(v); return {"done": f"{s.label}: {worded(name, v)}", "setting": name, "before": old, "now": v}
 
-PAGES = {"all settings": "xfce4-settings-manager", "display": "xfce4-display-settings", "sound": "pavucontrol", "network": "nm-connection-editor", "bluetooth": "paneos-bluetooth", "disks": "gnome-disks", "disk usage": "baobab", "mouse and touchpad": "xfce4-mouse-settings", "keyboard": "xfce4-keyboard-settings", "power": "xfce4-power-manager-settings",
+PAGES = {"all settings": "xfce4-settings-manager", "display": "xfce4-display-settings", "sound": "pavucontrol", "network": "nm-connection-editor", "bluetooth": "paneos-bluetooth", "graphics drivers": "paneos-graphics", "firewall": "gufw", "system restore": "timeshift-launcher", "starter apps": "paneos-welcome", "disks": "gnome-disks", "disk usage": "baobab", "mouse and touchpad": "xfce4-mouse-settings", "keyboard": "xfce4-keyboard-settings", "power": "xfce4-power-manager-settings",
          "default apps": "xfce4-mime-settings", "wallpaper": "paneos-wallpaper", "backup": "deja-dup", "printers": "system-config-printer", "startup and session": "xfce4-session-settings", "task manager": "resources", "files": "rustyfiles"}
 def open_settings(page):
     c = PAGES.get(str(page).strip().lower())
