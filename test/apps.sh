@@ -5,7 +5,7 @@ set -e; cd "$(dirname "$0")/.."; R=work/root; C=$(mktemp -d); trap 'umount -R -l
 mkdir -p work/t/{up,wk}; mount -t overlay overlay -o "lowerdir=$R,upperdir=$PWD/work/t/up,workdir=$PWD/work/t/wk" "$C"   # nothing here ends up in the ISO
 mount -t proc proc "$C/proc"; mount --rbind /dev "$C/dev"; mount --make-rslave "$C/dev"; rm -f "$C/etc/resolv.conf"; cp -L /etc/resolv.conf "$C/etc/resolv.conf"
 u(){ chroot "$C" env -i TERM=xterm su - user -c "$1"; }   # a clean login, without the build machine's settings
-u 'opencode --version'; u 'brave-browser --version'
+u 'opencode --version'; u 'brave-browser --version'; u 'artcraft-launcher --version'
 [ "$(u 'xdg-mime query default x-scheme-handler/https')" = brave-browser.desktop ]
 u 'printf "y\n" | timeout 300 script -qec "claude --version" /dev/null' | tail -8; u '~/.local/bin/claude --version'
 # the assistant: its rules, then the real store and a real free AI model. The model is someone else's free service, so its bad days only warn.

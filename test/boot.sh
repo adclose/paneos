@@ -55,5 +55,6 @@ P
   close; t 'clear; (sudo ufw status | head -1; systemctl is-active ufw) | sudo tee /dev/ttyS0; clear; paneos-graphics & sleep 1; clear'; said 'Status: active' 30; window '\*Graphics Drivers' 60; sleep 12; shot 12; show 12   # looks for the card and its driver
   close; t 'clear; paneos-welcome & sleep 1; clear'; window '\*Starter Apps' 60; shot 13; show 13
   close; t 'clear; libreoffice --writer & sleep 1; clear'; window 'LibreOffice Writer' 90; sleep 5; shot 14; show 14
+  close; t 'clear; artcraft-launcher & sleep 1; clear'; window 'ArtCraft' 90; sleep 12; shot 15; show 15
 fi
 echo "boot: ok"

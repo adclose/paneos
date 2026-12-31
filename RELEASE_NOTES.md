@@ -1,3 +1,7 @@
+**New in 1.8: ArtCraft Launcher.** Install and update the [ArtCraft](https://github.com/storytold/craft-launcher) family of open source creative apps, for photos, video, vector drawing, CAD, sound and more, from one window. It is an early version by the ArtCraft team.
+
+Also in PaneOS since 1.7:
+
 **Dark by default, with nerdy wallpapers.** 36 new pictures: spaceships, patents, old maps, math, physics, chemistry, biology, geology, astronomy, code and anime. Three new ones move, including code rain. You can go back to light in Assistant > Settings.
 
 **New Task Manager.** Live graphs for processor, memory, drives, network and graphics, and what each app uses. It is [Resources](https://github.com/nokyan/resources), with PaneOS's look.

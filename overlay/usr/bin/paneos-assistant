@@ -8,7 +8,7 @@ import gi
 for n, v in (("Gtk", "3.0"), ("Gdk", "3.0")): gi.require_version(n, v)
 from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango
 import opencode, system, workshop
-V, H = Gtk.Orientation.VERTICAL, Gtk.Orientation.HORIZONTAL; CACHE = os.path.expanduser("~/.cache/paneos/icons"); VERSION = "1.7"
+V, H = Gtk.Orientation.VERTICAL, Gtk.Orientation.HORIZONTAL; CACHE = os.path.expanduser("~/.cache/paneos/icons"); VERSION = "1.8"
 CSS = b"""
 .pa-side { background: alpha(@theme_fg_color, .04); padding: 12px 8px; }
 .pa-side button { background: none; border: none; box-shadow: none; border-radius: 7px; padding: 9px 12px; }

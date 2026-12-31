@@ -12,7 +12,7 @@ A bare-bones Linux that looks like Windows 11, borrows the best of macOS, and us
 | `paneos-arm64.iso` | ARM: virtual machines on Apple silicon Macs (UTM, Parallels, VMware Fusion) and ARM computers that start from a standard UEFI USB stick. Not for Raspberry Pi or Snapdragon laptops, which need their own start-up files |
 
 
-Built on Ubuntu 26.04 LTS and XFCE, with no snaps. An **Assistant** finds apps, changes settings, updates and troubleshoots the computer in plain words. LibreOffice, photos, camera, scanner and backup are built in. **Graphics Drivers** installs the right driver for your video card, and **Starter Apps** gets Discord, Steam, Spotify, VS Code, DaVinci Resolve and more in a few clicks. Also comes with the Brave browser and two AI coding tools for the terminal: `opencode` and `claude`.
+Built on Ubuntu 26.04 LTS and XFCE, with no snaps. An **Assistant** finds apps, changes settings, updates and troubleshoots the computer in plain words. LibreOffice, photos, camera, scanner and backup are built in, and ArtCraft Launcher installs open source creative apps. **Graphics Drivers** installs the right driver for your video card, and **Starter Apps** gets Discord, Steam, Spotify, VS Code, DaVinci Resolve and more in a few clicks. Also comes with the Brave browser and two AI coding tools for the terminal: `opencode` and `claude`.
 
 ## Try it
 - **Virtual machine:** 64-bit Linux guest, 2 CPUs, 4 GB RAM, attach the ISO. On an Apple silicon Mac use the ARM one, and choose "virtualize", not "emulate".
@@ -100,7 +100,7 @@ On Ubuntu 24.04 or later:
 
 On an ARM machine the same steps make `paneos-arm64.iso`: install `grub-efi-arm64-bin` instead of the two `grub-...` packages for PCs, and run `./rustyfiles.sh` first to build RustyFiles (needs Rust).
 
-Options go before `./image.sh`: `TZONE=Europe/London` changes the time zone (default America/Denver), `NO_BRAVE=1` leaves out Brave, `NO_PHOTOS=1` leaves out the photo wallpapers, `NO_APPS=1` leaves out Brave, opencode and the app store, so the Assistant has only its Settings and Updates pages.
+Options go before `./image.sh`: `TZONE=Europe/London` changes the time zone (default America/Denver), `NO_BRAVE=1` leaves out Brave, `NO_PHOTOS=1` leaves out the photo wallpapers, `NO_APPS=1` leaves out Brave, opencode, ArtCraft Launcher and the app store, so the Assistant has only its Settings and Updates pages.
 
 After a first build, `sudo test/quick.sh` tests changes to `overlay/` in about two minutes, without making a new ISO.
 

@@ -6,7 +6,7 @@
 2. Known threats: looks up every package in the public OSV database (osv.dev) and stops the build if a security fix is out that isn't in the ISO."""
 import json, os, re, shutil, subprocess, sys, tempfile, time, urllib.request
 root, manifest, out = sys.argv[1:]; ECO = "Ubuntu:26.04:LTS"
-OTHER = {"brave-browser": "https://github.com/brave/brave-browser", "brave-keyring": "https://github.com/brave/brave-core", "rustyfiles": "https://github.com/gelenmedya/rustyfiles"}
+OTHER = {"artcraft-launcher": "https://github.com/storytold/craft-launcher", "brave-browser": "https://github.com/brave/brave-browser", "brave-keyring": "https://github.com/brave/brave-core", "rustyfiles": "https://github.com/gelenmedya/rustyfiles"}
 EXTRA = [("opencode", "opencode-ai", "https://github.com/anomalyco/opencode"), ("Fluent icon theme", None, "https://github.com/vinceliuice/Fluent-icon-theme"), ("Fluent GTK theme", None, "https://github.com/vinceliuice/Fluent-gtk-theme")]
 P = [l.rstrip("\n").split("\t") for l in open(manifest)]; bad = []
 # fresh package lists, fetched by this machine's apt for the system in ROOT, and kept out of ROOT

@@ -28,6 +28,7 @@ Added on top of those:
 | Brave browser, unmodified, from Brave's package source, which also updates it | MPL-2.0 and others: open `brave://credits` | https://github.com/brave/brave-browser |
 | 71 photo wallpapers, cropped and resized; the cropped CC BY-SA photos are under the same license as their originals | CC0, CC BY and CC BY-SA: one line per photo with its photographer, license and Commons page number in `photos/photos.tsv`, and in the system in the wallpaper picker and `/usr/share/doc/paneos/PHOTOS.md` | https://commons.wikimedia.org/ |
 | 14 old patents, maps, plates and NASA pictures, cropped and resized; the patents are recolored | Public domain: one line each in `photos/classics.tsv`, and in the system in the same places as the photos. Cosmic Cliffs: NASA, ESA, CSA, STScI | https://commons.wikimedia.org/ |
+| ArtCraft Launcher 0.21.3, unmodified, from its maker's release; it updates itself | MIT or Apache-2.0 | https://github.com/storytold/craft-launcher |
 | opencode 1.19.6, unmodified | MIT | https://github.com/anomalyco/opencode |
 
 VS Code is not included, because Microsoft's license doesn't allow handing out copies. Its Start menu entry downloads it from Microsoft once you agree to that license. The same goes for the closed source apps in Starter Apps (Discord, Steam, Spotify, Zoom, Slack), which come from Flathub when picked, for DaVinci Resolve, which you download from Blackmagic Design yourself, and for NVIDIA's driver, which comes from Ubuntu's archives.
@@ -42,5 +43,5 @@ first time it is run, under [Anthropic's terms](https://code.claude.com/docs/en/
 `https://launchpad.net/ubuntu/+source/<source>/<version>`, or with `apt-get source <package>` once `deb-src` is enabled.
 
 ## Names
-The photographers don't endorse PaneOS, and neither does NASA. PaneOS is an independent project. It is not affiliated with or endorsed by Microsoft, Apple, Canonical, Brave Software, Anthropic, Anomaly
+The photographers don't endorse PaneOS, and neither does NASA. PaneOS is an independent project. It is not affiliated with or endorsed by Microsoft, Apple, Canonical, Brave Software, Anthropic, ArtCraft, Anomaly
 or the RustyFiles authors. Windows, macOS, Ubuntu, Brave, Claude, opencode and other names belong to their owners and are used only to describe compatibility and origin.

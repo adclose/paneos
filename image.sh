@@ -4,10 +4,12 @@
 set -e; cd "$(dirname "$0")"; umask 022
 ARCH=$(dpkg --print-architecture)   # amd64 or arm64, as in base.sh
 [ $ARCH = amd64 ] && SUF= || SUF=-$ARCH
-OPENCODE=1.19.6
+OPENCODE=1.19.6; ARTCRAFT=0.21.3
 case $ARCH in
-amd64) OC=opencode-linux-x64-baseline OPENCODE_SHA512=e75e22d5c8fc64672040a5e0dc4a807b6615579203ec42b7bba2ee22ab123e1a559d60f05a38897a363384e5876d1318a5f6d56ede831da6ecf4151bc079fbce;;
-arm64) OC=opencode-linux-arm64 OPENCODE_SHA512=5a79597ba060c4a31e6ae9e25ab7e228d4aadad933e051b001db0131e37958fc2cc54455bba426d9e42ebf54af98960612634ac7255f5f79b5c28aef70ff9cf5;;
+amd64) AC=x86_64 ARTCRAFT_SHA256=0e8d4488a9df8242c9528103a9496c18aadc9665c26b86cf7d66a4edc66694a5
+  OC=opencode-linux-x64-baseline OPENCODE_SHA512=e75e22d5c8fc64672040a5e0dc4a807b6615579203ec42b7bba2ee22ab123e1a559d60f05a38897a363384e5876d1318a5f6d56ede831da6ecf4151bc079fbce;;
+arm64) AC=aarch64 ARTCRAFT_SHA256=1af038a5bbd2be38f8fae27af67363bccec6a75c3449b748639e614e844b954a
+  OC=opencode-linux-arm64 OPENCODE_SHA512=5a79597ba060c4a31e6ae9e25ab7e228d4aadad933e051b001db0131e37958fc2cc54455bba426d9e42ebf54af98960612634ac7255f5f79b5c28aef70ff9cf5;;
 esac
 R=$PWD/work/root; DEB=${DEB:-$(ls debs/rustyfiles_*_$ARCH.deb | tail -1)}
 if [ -z "$FAST" ]; then
@@ -45,6 +47,13 @@ if [ -z "$NO_APPS" ] && [ ! -x "$R/usr/local/bin/opencode" ]; then
   echo "$OPENCODE_SHA512  work/opencode.tgz" | sha512sum -c --quiet
   tar xzf work/opencode.tgz -C work package/bin/opencode; install -m755 work/package/bin/opencode "$R/usr/local/bin/opencode"; rm -rf work/package work/opencode.tgz
 fi
+# ArtCraft Launcher (MIT or Apache-2.0): the maker's package, whose signature was checked when this hash was noted. It updates itself.
+if [ -z "$NO_APPS" ] && [ ! -x "$R/usr/bin/artcraft-launcher" ]; then
+  curl -fsSL --retry 3 -o "$R/tmp/ac.deb" "https://github.com/storytold/craft-launcher/releases/download/v$ARTCRAFT/artcraft-launcher-$ARTCRAFT-linux-$AC.deb"
+  echo "$ARTCRAFT_SHA256  $R/tmp/ac.deb" | sha256sum -c --quiet
+  chroot "$R" dpkg -i /tmp/ac.deb; D=$R/usr/share/doc/paneos/licenses/artcraft-launcher; mkdir -p "$D" work/ac; dpkg-deb -x "$R/tmp/ac.deb" work/ac
+  cp work/ac/usr/share/doc/artcraft-launcher/{LICENSE-MIT,LICENSE-APACHE,NOTICE,ATTRIBUTION.md} "$D/"; rm -rf work/ac "$R/tmp/ac.deb"
+fi
 # where the assistant's Apps page gets apps from; the file holds Flathub's address and signing key
 if [ -z "$NO_APPS" ] && [ ! -s "$R/usr/share/paneos/flathub.flatpakrepo" ]; then
   mkdir -p "$R/usr/share/paneos"; curl -fsSL -o "$R/usr/share/paneos/flathub.flatpakrepo" https://dl.flathub.org/repo/flathub.flatpakrepo
@@ -69,9 +78,9 @@ nm org.gnome.DejaDup Backup; nm mpv "Media Player"; nm system-config-printer Pri
 # identity
 cat > "$R/etc/os-release" <<X
 NAME="PaneOS"
-PRETTY_NAME="PaneOS 1.7 (based on Ubuntu 26.04 LTS)"
+PRETTY_NAME="PaneOS 1.8 (based on Ubuntu 26.04 LTS)"
 VERSION_ID="26.04"
-PANEOS_VERSION=1.7
+PANEOS_VERSION=1.8
 VERSION_CODENAME=resolute
 UBUNTU_CODENAME=resolute
 ID=paneos

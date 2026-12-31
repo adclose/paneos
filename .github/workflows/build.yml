@@ -132,7 +132,7 @@ jobs:
         run: |
           sudo python3 test/packages.py work/root packages-manifest*.txt sources${{ matrix.arch == 'arm64' && '-arm64' || '' }}.txt
           sudo systemctl stop clamav-freshclam 2>/dev/null || true; sudo freshclam --quiet || sudo freshclam
-          clamscan -r -i --max-filesize=600M --max-scansize=1200M work/root/usr/local/bin work/root/opt work/root/usr/bin/rustyfiles work/root/usr/lib/paneos work/root/usr/share/paneos debs
+          clamscan -r -i --max-filesize=600M --max-scansize=1200M work/root/usr/local/bin work/root/opt work/root/usr/bin/{rustyfiles,artcraft-launcher,craft-ai-mcp} work/root/usr/lib/paneos work/root/usr/share/paneos debs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: matrix.part == 'threats'
         with:
